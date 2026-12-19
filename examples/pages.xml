@@ -1,0 +1,30 @@
+<Ui title="bettterrsui · dynamic pages" size="1000x660" theme="dark" padding="20" spacing="12"
+    pages_dir="pages" initial="page=overview,requests=128,threads=8,tickets=3,note=,region=Beijing,enabled=true,accent=#7175FF">
+  <Styles>
+    <Style selector="Text.title" font_size="26" strong="true" />
+    <Style selector="Text.hint" font_size="13" color="muted" />
+    <Style selector="Card" rounding="16" padding="16" />
+    <Style selector="Button.ghost" variant="ghost" rounding="9" height="32" font_size="13" />
+  </Styles>
+
+  <Row height="44" align="center" spacing="10">
+    <Text class="title">Dynamic pages</Text>
+    <Chip color="success">drop-in XML · 即插即用</Chip>
+    <Spacer />
+    <Button class="ghost" on_click="pages:reload">Rescan directory</Button>
+  </Row>
+  <Text class="hint">
+    Every *.xml file in examples/pages becomes a page — bindings, styles and actions run inside
+    the shell's state. 每个页面文件都是一份独立 XML，中文由系统字体自动加载，无需打包字体。
+  </Text>
+
+  <Pages bind="page" />
+
+  <Separator />
+  <Row height="30" align="center" spacing="10">
+    <Text class="hint">active page</Text>
+    <Chip color="muted">{{page}}</Chip>
+    <Spacer />
+    <Text class="hint">bettterrsui · wgpu</Text>
+  </Row>
+</Ui>

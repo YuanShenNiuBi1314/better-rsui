@@ -1,0 +1,72 @@
+<Page id="plugins" title="插件">
+  <Column spacing="12">
+    <Card background="#ffffff12" border="true" padding="18">
+      <Column spacing="6">
+        <Text class="tag">动态注册 · 席位 · 自动排开</Text>
+        <Text strong="true" font_size="16">五个插件共用一个浮层席位，互不遮挡</Text>
+        <Text class="h2" wrap="true">orb / dock / media / hud / toast 是五个独立 Plugin，各自实现 slots() 并注册到同一个席位 showcase-floats。框架按注册顺序渲染，floating::place 会发现冲突并把后来者推开，就算两个插件声明了同一个锚点也不会叠在一起。plugin:toggle=名字 可以随时卸载 / 重新挂载。</Text>
+        <Row spacing="8" height="34" wrap="true">
+          <Button class="ghost" id="pl-orb" on_click="plugin:toggle=orb">悬浮球 orb</Button>
+          <Button class="ghost" id="pl-dock" on_click="plugin:toggle=dock">Dock dock</Button>
+          <Button class="ghost" id="pl-media" on_click="plugin:toggle=media">正在播放 media</Button>
+          <Button class="ghost" id="pl-hud" on_click="plugin:toggle=hud">性能 HUD hud</Button>
+          <Button class="ghost" id="pl-toast" on_click="plugin:toggle=toast">通知中心 toast</Button>
+        </Row>
+      </Column>
+    </Card>
+
+    <Grid columns="*,*" gap="12">
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">插件 1 · 悬浮球（右下角）</Text>
+          <Text class="h2" wrap="true">点一下主球展开三个卫星按钮：菜单、通知、主题。点「通知」会调用 on_event，再触发通知插件弹出一条。它的每个按钮都有日志，可以验证真的点得到。</Text>
+          <Row spacing="8" height="32">
+            <Button class="ghost" id="pl-orb-open" on_click="orb:toggle">用按钮展开悬浮球</Button>
+            <Button class="ghost" id="pl-orb-toast" on_click="orb:toast">悬浮球通知</Button>
+          </Row>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">插件 2 · Dock（底部中央）</Text>
+          <Text class="h2" wrap="true">五个矢量图标，悬停放大 1.22 倍并显示名称提示，点击直接切换页面；当前页对应的图标有高亮底座。</Text>
+          <Row spacing="8" height="32">
+            <Text class="tag">试试把鼠标停在底部中央的图标上</Text>
+          </Row>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">插件 3 · 正在播放（左下角）</Text>
+          <Text class="h2" wrap="true">毛玻璃小卡片：旋转的专辑圆盘、跳动的均衡器条、播放 / 暂停矢量按钮。点标题切到下一首，点圆钮暂停 / 继续。</Text>
+          <Row spacing="8" height="32">
+            <Button class="ghost" id="pl-media-next" on_click="media:next">下一首</Button>
+            <Button class="ghost" id="pl-media-toggle" on_click="media:toggle">播放 / 暂停</Button>
+          </Row>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">插件 4 · 性能 HUD（右上角）</Text>
+          <Text class="h2" wrap="true">实时 FPS、每帧毫秒、峰值、节点数，以及最近 22 帧的柱状走势图。它每帧都请求重绘，所以你会看到数字在跳。</Text>
+          <Row spacing="8" height="32">
+            <Button class="ghost" id="pl-notify" on_click="sys:notify">系统通知（后台线程）</Button>
+          </Row>
+        </Column>
+      </Card>
+      <Card fill="true" background="#ffffff0e" border="true" colspan="2">
+        <Column spacing="6">
+          <Text class="tag">插件 5 · 通知中心（顶部中央）</Text>
+          <Text class="h2" wrap="true">由状态 toast.seq 驱动：每增加一次就追加一条最多 4 条的卡片，从右侧滑入，3.6 秒后淡出。页面按钮、悬浮球、Dock 都能向它投递通知。action 写法：toast:标题|正文。</Text>
+          <Row spacing="8" height="32" wrap="true">
+            <Button class="ghost" id="pl-t1" on_click="toast:插件|来自插件页的通知">弹一条</Button>
+            <Button class="ghost" id="pl-t2" on_click="toast:保存成功|所有修改已写入本地">保存成功</Button>
+            <Button class="ghost" id="pl-t3" on_click="toast:构建完成|release · wgpu · 0 warnings">构建完成</Button>
+          </Row>
+        </Column>
+      </Card>
+    </Grid>
+
+    <Spacer height="120" />
+  </Column>
+</Page>

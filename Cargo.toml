@@ -1,0 +1,211 @@
+[package]
+edition = "2024"
+rust-version = "1.95"
+name = "bettterrsui"
+version = "0.1.0-nt"
+authors = ["Beijing Academy ZiYi Zhang"]
+build = false
+exclude = [
+    ".github/**",
+    "target/**",
+]
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = "A native wgpu GUI runtime with declarative XML, reactive state and smooth motion"
+homepage = "https://crates.io/crates/bettterrsui"
+documentation = "https://docs.rs/bettterrsui"
+repository = "https://github.com/YuanShenNiuBi1314/bettterrsui"
+readme = "README.md"
+keywords = [
+    "gui",
+    "wgpu",
+    "xml",
+    "egui",
+    "declarative",
+]
+categories = [
+    "gui",
+    "rendering",
+]
+license = "MIT OR Apache-2.0"
+
+[package.metadata.docs.rs]
+no-default-features = true
+features = [
+    "native",
+    "hot-reload",
+    "images",
+    "svg",
+]
+rustdoc-args = [
+    "--cfg",
+    "docsrs",
+]
+
+[features]
+default = [
+    "native",
+    "hot-reload",
+    "images",
+    "system",
+    "svg",
+    "video",
+    "glass",
+]
+glass = [
+    "native",
+    "dep:window-vibrancy",
+]
+hot-reload = []
+images = ["dep:image"]
+native = ["dep:eframe"]
+svg = ["dep:resvg"]
+system = [
+    "native",
+    "dep:rfd",
+    "dep:notify-rust",
+]
+tray = [
+    "native",
+    "dep:tray-icon",
+]
+video = [
+    "images",
+    "dep:mp4",
+    "dep:rusty_h264",
+]
+
+[lib]
+name = "bettterrsui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bettterrsui"
+path = "src/main.rs"
+required-features = ["native"]
+
+[[example]]
+name = "benchmark"
+path = "examples/benchmark.rs"
+
+[[example]]
+name = "compare_egui"
+path = "examples/compare_egui.rs"
+
+[[example]]
+name = "custom_wgpu"
+path = "examples/custom_wgpu.rs"
+
+[[example]]
+name = "dashboard"
+path = "examples/dashboard.rs"
+
+[[example]]
+name = "minimal"
+path = "examples/minimal.rs"
+
+[[example]]
+name = "plugins"
+path = "examples/plugins.rs"
+
+[[example]]
+name = "table"
+path = "examples/table.rs"
+
+[[test]]
+name = "native"
+path = "tests/native.rs"
+
+[[test]]
+name = "pages"
+path = "tests/pages.rs"
+
+[[test]]
+name = "templates"
+path = "tests/templates.rs"
+
+[dependencies.eframe]
+version = "0.38.0"
+features = [
+    "clipboard",
+    "default_fonts",
+    "wayland",
+    "wgpu",
+    "x11",
+]
+optional = true
+default-features = false
+
+[dependencies.image]
+version = "0.25"
+features = [
+    "png",
+    "jpeg",
+    "gif",
+    "webp",
+]
+optional = true
+default-features = false
+
+[dependencies.notify-rust]
+version = "4.19"
+optional = true
+
+[dependencies.rfd]
+version = "0.18"
+optional = true
+
+[dependencies.roxmltree]
+version = "0.21.2"
+
+[dependencies.tray-icon]
+version = "0.19"
+optional = true
+
+[dependencies.thiserror]
+version = "2.0"
+
+[dependencies.resvg]
+version = "0.51"
+optional = true
+
+[dependencies.mp4]
+version = "0.14"
+optional = true
+
+[dependencies.rusty_h264]
+version = "0.17"
+optional = true
+
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies.window-vibrancy]
+version = "0.8"
+optional = true
+
+[dependencies.raw-window-handle]
+version = "0.6"
+
+[dev-dependencies.tempfile]
+version = "3.23"
+
+[lints.clippy]
+module_name_repetitions = "allow"
+
+[lints.clippy.all]
+level = "warn"
+priority = -1
+
+[lints.clippy.pedantic]
+level = "warn"
+priority = -1
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

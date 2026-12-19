@@ -1,0 +1,162 @@
+<Ui title="bettterrsui · Gallery" size="1180x760" theme="dark" padding="20" spacing="12"
+    initial="tab=0,region=Beijing,volume=62,retries=3,name=operator,notes=,enabled=true,strict=false,choice=b,accent=#7175FF,saved=false,modal=false,rows=24">
+  <Styles>
+    <Style selector="Text.title" font_size="24" strong="true" />
+    <Style selector="Text.section" font_size="12" color="muted" />
+    <Style selector="Card" rounding="16" padding="16" />
+    <Style selector="Button.ghost" variant="ghost" rounding="9" height="32" font_size="13" />
+  </Styles>
+
+  <MenuBar>
+    <Menu label="File">
+      <MenuItem text="Open…" on_click="dialog:info=Open|Ctrl+O">Open</MenuItem>
+      <MenuItem text="Save" on_click="notify=Saved|Document written">Save</MenuItem>
+      <MenuItem text="Quit" on_click="confirm:saved=Quit?|Unsaved changes">Quit</MenuItem>
+    </Menu>
+    <Menu label="View">
+      <MenuItem text="Refresh" on_click="increment:retries">Refresh</MenuItem>
+      <MenuItem text="Show dialog" on_click="toggle:modal">Dialog</MenuItem>
+    </Menu>
+    <Menu label="Help">
+      <MenuItem text="About" on_click="dialog:info=About|bettterrsui 0.1.0">About</MenuItem>
+    </Menu>
+  </MenuBar>
+
+  <Row height="44" align="center">
+    <Text class="title">Widget gallery</Text>
+    <Chip color="success">every node</Chip>
+    <Chip color="muted">{{retries}} retries</Chip>
+    <Spacer />
+    <Button class="ghost" on_click="toggle:modal">Open dialog</Button>
+    <Button on_click="increment:retries">Ping</Button>
+  </Row>
+
+  <Tabs bind="tab" height="40">
+    <Tab title="Controls">
+      <Grid columns="*,*" gap="12">
+        <Card fill="true">
+          <Column spacing="8">
+            <Text class="section">BUTTONS</Text>
+            <Row spacing="8">
+              <Button>Primary</Button>
+              <Button variant="secondary">Secondary</Button>
+              <Button class="ghost">Ghost</Button>
+              <Button variant="danger">Danger</Button>
+            </Row>
+            <Text class="section">SELECTABLE</Text>
+            <Selectable bind="choice" value="a" text="Option A" />
+            <Selectable bind="choice" value="b" text="Option B" />
+            <Selectable bind="choice" value="c" text="Option C" />
+            <Text class="section">RADIO</Text>
+            <Radio bind="region" value="Beijing" text="Beijing" />
+            <Radio bind="region" value="Shanghai" text="Shanghai" />
+            <Text class="section">HYPERLINK</Text>
+            <Hyperlink href="dialog:info=Docs|docs.rs/bettterrsui" text="Open documentation" />
+          </Column>
+        </Card>
+
+        <Card fill="true">
+          <Column spacing="8">
+            <Text class="section">INPUTS</Text>
+            <TextInput bind="name" placeholder="operator name" />
+            <TextArea bind="notes" rows="2" placeholder="notes" />
+            <DragValue bind="retries" min="0" max="99" speed="0.1" />
+            <Slider bind="volume" min="0" max="100" />
+            <Checkbox bind="enabled" text="Enabled" />
+            <Text class="section">COLOR</Text>
+            <Row spacing="8" align="center">
+              <ColorPicker bind="accent" />
+              <Text class="muted">{{accent}}</Text>
+            </Row>
+            <Text class="section">COMBO</Text>
+            <ComboBox bind="region" options="Beijing,Shanghai,Shenzhen" />
+          </Column>
+        </Card>
+      </Grid>
+    </Tab>
+
+    <Tab title="Feedback">
+      <Grid columns="*,*" gap="12">
+        <Card fill="true">
+          <Column spacing="10">
+            <Text class="section">PROGRESS</Text>
+            <Progress value="{{volume}}" max="100" />
+            <Text class="section">SPINNER</Text>
+            <Row spacing="10" align="center">
+              <Spinner size="20" />
+              <Text class="muted">working…</Text>
+            </Row>
+            <Text class="section">COLLAPSING</Text>
+            <Collapsing text="Advanced" open="true">
+              <Column spacing="6">
+                <Checkbox bind="strict" text="Strict mode" />
+                <Text class="muted">Nested children render only when expanded.</Text>
+              </Column>
+            </Collapsing>
+            <Separator />
+            <Row spacing="8">
+              <Button variant="danger" on_click="dialog:warn=Careful|Destructive action">Warn</Button>
+              <Button class="ghost" on_click="notify=Done|Notification sent">Notify</Button>
+            </Row>
+          </Column>
+        </Card>
+
+        <Card fill="true">
+          <Column spacing="8">
+            <Text class="section">CONDITIONAL</Text>
+            <If when="enabled">
+              <Text color="success">enabled is true</Text>
+            </If>
+            <Text class="section">TIP + TOOLTIP</Text>
+            <Text tooltip="Shown by egui on hover">Hover this line</Text>
+            <Text class="section">SCROLL</Text>
+            <Scroll height="150">
+              <Column spacing="4">
+                <Text>row 01</Text><Text>row 02</Text><Text>row 03</Text>
+                <Text>row 04</Text><Text>row 05</Text><Text>row 06</Text>
+                <Text>row 07</Text><Text>row 08</Text>
+              </Column>
+            </Scroll>
+          </Column>
+        </Card>
+      </Grid>
+    </Tab>
+
+    <Tab title="Seats">
+      <Grid columns="*,*" gap="12">
+        <Card fill="true">
+          <Column spacing="8">
+            <Text class="section">SLOT (plugin seat)</Text>
+            <Slot name="gallery-seat" fallback="true">
+              <Text class="muted">No plugin installed — XML fallback.</Text>
+            </Slot>
+            <Text class="section">CUSTOM (plugin widget)</Text>
+            <Custom widget="gallery-badge" />
+          </Column>
+        </Card>
+        <Card fill="true">
+          <Column spacing="8">
+            <Text class="section">GRID TRACKS</Text>
+            <Grid columns="80,*,auto" gap="6">
+              <Text class="muted">fixed</Text><Text>star column absorbs the rest</Text><Text class="muted">auto</Text>
+              <Text class="muted">80</Text><Text>never overlaps its neighbour</Text><Text class="muted">ok</Text>
+            </Grid>
+            <Separator />
+            <Text class="muted">State: {{saved}} / {{choice}} / {{region}}</Text>
+          </Column>
+        </Card>
+      </Grid>
+    </Tab>
+  </Tabs>
+
+  <Dialog title="Modal dialog" bind="modal" width="420">
+    <Column spacing="12">
+      <Text>Dialogs are floating windows bound to a boolean state key.</Text>
+      <Text class="muted">Closing the window writes false back to `modal`.</Text>
+      <Row spacing="8">
+        <Button on_click="set:modal=false">Close</Button>
+        <Button class="ghost" on_click="toggle:saved">Mark saved</Button>
+      </Row>
+    </Column>
+  </Dialog>
+</Ui>

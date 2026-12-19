@@ -1,0 +1,45 @@
+<Page id="heavy" title="重页面 · 缓存">
+  <Column spacing="12">
+    <Card background="#ffffff12" border="true" padding="16">
+      <Column spacing="8">
+        <Text class="tag">页面形状缓存 · cache="true"</Text>
+        <Text strong="true" font_size="15">用几十 MB 内存，换复杂页面不卡</Text>
+        <Text class="h2" wrap="true">这一页有 300 行、约 1500 个控件。点「生成 300 行」后，框架把整页画好的图形记成形状缓存（默认预算 64 MB，根节点 cache_mb 可调）。状态没变、指针不在页面区域时直接回放图形，不重新遍历控件树；指针移进来或状态一变立刻实时渲染，所以照样能点。</Text>
+        <Row spacing="8" height="34">
+          <TextInput id="heavy-query" bind="query" placeholder="过滤标题，例如 负载" width="240" />
+          <Button id="heavy-load" variant="primary" on_click="heavy:load">生成 300 行</Button>
+          <Button class="ghost" id="heavy-top" on_click="nav:home">切走再切回来</Button>
+          <Spacer />
+          <Chip background="accent">{{rows}} 行</Chip>
+          <Chip background="surface">已选 {{picked}}</Chip>
+        </Row>
+      </Column>
+    </Card>
+
+    <Card background="#ffffff0a" border="true" padding="8">
+      <Scroll id="heavy-scroll" height="430">
+        <Column spacing="2">
+          <For bind="items" empty="还没有数据 —— 点上面的「生成 300 行」">
+            <Row id="heavy-row" height="32" on_click="heavy:pick:{{item.id}}" context="heavy:pick:{{item.id}}" context_label="选中">
+              <Text width="110" class="tag">{{item.id}}</Text>
+              <Text width="360" font_size="12">{{item.title}}</Text>
+              <Column width="80">
+                <Chip background="{{item.tone}}">{{item.state}}</Chip>
+              </Column>
+              <Text width="90" class="tag">{{item.value}}</Text>
+            </Row>
+          </For>
+        </Column>
+      </Scroll>
+    </Card>
+
+    <Card background="#ffffff0e" border="true">
+      <Column spacing="6">
+        <Text class="tag">什么是「形状缓存」？</Text>
+        <Text class="h2" wrap="true">每页的绘制结果是一串与视口无关的 egui Shape（矩形、文字、圆角、描边）。缓存把它们连同节点数一起存下来；命中条件：同一页面、同一矩形、状态版本号未变、没有转场动画在跑、指针不在该区域内。一页重页面在静止时每帧成本≈直接提交图形列表，和页面复杂度无关。</Text>
+      </Column>
+    </Card>
+
+    <Spacer height="120" />
+  </Column>
+</Page>

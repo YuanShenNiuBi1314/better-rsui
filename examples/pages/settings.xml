@@ -1,0 +1,32 @@
+<Page id="settings" title="Settings">
+  <Column fill="true" spacing="12">
+    <Card fill="true">
+      <Column spacing="10">
+        <Text class="section" size="12" color="muted">PROFILE</Text>
+        <TextInput bind="note" placeholder="a note shared with the shell" />
+        <Row spacing="10" align="center">
+          <Text class="hint">region</Text>
+          <ComboBox bind="region" options="Beijing,Shanghai,Shenzhen" />
+          <Checkbox bind="enabled" label="enabled" />
+          <Spacer />
+          <ColorPicker bind="accent" label="accent" />
+        </Row>
+      </Column>
+    </Card>
+
+    <Card fill="true">
+      <Column spacing="10">
+        <Text class="section" size="12" color="muted">SHORTCUTS</Text>
+        <Text class="hint">
+          These actions are declared inside the page file; the shell only supplies the state.
+        </Text>
+        <Row spacing="8">
+          <Button on_click="set:region=Beijing">Beijing</Button>
+          <Button on_click="set:region=Shanghai">Shanghai</Button>
+          <Button class="ghost" on_click="toggle:enabled">Toggle enabled</Button>
+          <Button on_click="notify=Settings|Saved from a page">Save</Button>
+        </Row>
+      </Column>
+    </Card>
+  </Column>
+</Page>

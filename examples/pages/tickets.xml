@@ -1,0 +1,25 @@
+<Page id="tickets" title="Tickets">
+  <Column fill="true" spacing="12">
+    <Row spacing="10" align="center">
+      <Text class="section" size="12" color="muted">工单队列 · QUEUE</Text>
+      <Chip color="muted">{{tickets}} open</Chip>
+      <Spacer />
+      <Button class="ghost" on_click="set:note=all tickets">All</Button>
+      <Button class="ghost" on_click="set:note=my tickets">Mine</Button>
+    </Row>
+
+    <Card fill="true">
+      <Column spacing="6">
+        <Selectable selected="true" on_click="set:note=#4182 disk">#4182 · disk pressure</Selectable>
+        <Selectable on_click="set:note=#4181 auth">#4181 · auth retries</Selectable>
+        <Selectable on_click="set:note=#4180 catalog">#4180 · catalog sync</Selectable>
+        <Separator />
+        <Text class="hint">selected: {{note}}</Text>
+        <Row spacing="8">
+          <Button on_click="notify=工单|已分配给你">Assign to me</Button>
+          <Button variant="danger" on_click="decrement:tickets">Close ticket</Button>
+        </Row>
+      </Column>
+    </Card>
+  </Column>
+</Page>

@@ -1,0 +1,77 @@
+<Page id="theme" title="主题与背景">
+  <Column spacing="12">
+    <Grid columns="*,*" gap="12">
+      <Card background="#ffffff12" border="true">
+        <Column spacing="8">
+          <Text class="tag">内建深浅色</Text>
+          <Text strong="true" font_size="15">一套令牌，两套配色，随时切换</Text>
+          <Text class="h2" wrap="true">不需要手写任何颜色。theme="auto" 跟随系统，点下面的按钮立刻整窗切换；当前：{{theme.mode}}。</Text>
+          <Row spacing="8" height="34">
+            <Button id="th-toggle" variant="primary" on_click="theme:toggle">切换深浅色</Button>
+            <Button class="ghost" id="th-light" on_click="theme:light">浅色</Button>
+            <Button class="ghost" id="th-dark" on_click="theme:dark">深色</Button>
+            <Button class="ghost" id="th-auto" on_click="theme:auto">跟随系统</Button>
+          </Row>
+        </Column>
+      </Card>
+      <Card background="#ffffff12" border="true">
+        <Column spacing="8">
+          <Text class="tag">自动高对比度描边</Text>
+          <Text strong="true" font_size="15">文字永远读得清</Text>
+          <Text class="h2" wrap="true">auto 会为文字加一层与背景反转的细描边，背景换成任何图片或视频都可读。当前：{{contrast}}。</Text>
+          <Row spacing="8" height="34">
+            <Button class="ghost" id="ct-auto" on_click="contrast:auto">auto</Button>
+            <Button class="ghost" id="ct-strong" on_click="contrast:strong">strong</Button>
+            <Button class="ghost" id="ct-off" on_click="contrast:off">off</Button>
+          </Row>
+        </Column>
+      </Card>
+    </Grid>
+
+    <Card background="#ffffff0e" border="true">
+      <Column spacing="10">
+        <Row align="center" spacing="10" height="26">
+          <Text class="tag">动态背景</Text>
+          <Text class="h2">任意时刻切换，正在播放的动画也会跟着换</Text>
+          <Spacer />
+          <Chip background="accent">当前 {{background}}</Chip>
+        </Row>
+        <Row spacing="8" height="34" wrap="true">
+          <Button class="ghost" id="bg-grad-deep" on_click="bg:gradient:#0b1020,#1a1442,#0b2f3f,140">渐变 · 深海</Button>
+          <Button class="ghost" id="bg-grad-dusk" on_click="bg:gradient:#1e3a8a,#6d28d9,#db2777,120">渐变 · 暮色</Button>
+          <Button class="ghost" id="bg-grad-mint" on_click="bg:gradient:#a7f3d0,#bfdbfe,#fde68a,110">渐变 · 薄荷（亮）</Button>
+          <Button class="ghost" id="bg-svg" on_click="bg:svg:assets/bg.svg">SVG 矢量</Button>
+          <Button class="ghost" id="bg-image" on_click="bg:image:assets/dusk.png">位图</Button>
+          <Button class="ghost" id="bg-video" on_click="bg:video:assets/aurora.gif">视频循环</Button>
+          <Button class="ghost" id="bg-stars" on_click="bg:custom:stars">自定义渲染器</Button>
+          <Button class="ghost" id="bg-desktop" on_click="bg:desktop">桌面背景虚化</Button>
+          <Button class="ghost" id="bg-none" on_click="bg:none">无背景（透视桌面）</Button>
+        </Row>
+      </Column>
+    </Card>
+
+    <Card background="#ffffff0e" border="true">
+      <Column spacing="10">
+        <Row align="center" spacing="10" height="26">
+          <Text class="tag">桌面背景虚化透视</Text>
+          <Text class="h2">先点「无背景（透视桌面）」，再选一种窗口材质，看看整个 UI 浮在虚化的桌面之上的效果</Text>
+          <Spacer />
+          <Chip background="surface">backdrop {{backdrop}}</Chip>
+          <Chip background="surface">玻璃 {{glass}}</Chip>
+        </Row>
+        <Row spacing="8" height="34" wrap="true">
+          <Button class="ghost" id="bd-acrylic" on_click="backdrop:acrylic">Acrylic 亚克力</Button>
+          <Button class="ghost" id="bd-mica" on_click="backdrop:mica">Mica 云母</Button>
+          <Button class="ghost" id="bd-tabbed" on_click="backdrop:tabbed">Tabbed</Button>
+          <Button class="ghost" id="bd-blur" on_click="backdrop:blur">Blur 模糊</Button>
+          <Button class="ghost" id="bd-none" on_click="backdrop:none">关闭材质</Button>
+          <Button class="ghost" id="glass-toggle" on_click="glass:toggle">玻璃面板 开 / 关</Button>
+          <Button class="ghost" id="glass-off" on_click="glass:off">玻璃面板 off</Button>
+        </Row>
+        <Text class="tag">玻璃面板开启时窗口、卡片、边框令牌都是半透明的；关闭后恢复不透明。</Text>
+      </Column>
+    </Card>
+
+    <Spacer height="120" />
+  </Column>
+</Page>

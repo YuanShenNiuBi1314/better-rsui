@@ -1,0 +1,14 @@
+<Page id="inbox" title="收件箱 · Inbox">
+  <Column fill="true" spacing="12">
+    <Card fill="true">
+      <Column spacing="8">
+        <Text size="18" strong="true">这个页面是运行时新增的</Text>
+        <Text class="hint">Written to disk while the app was running; Rescan picked it up — no rebuild.</Text>
+        <Row spacing="8">
+          <Button on_click="notify=收件箱|你点击了运行时加载的页面">点我</Button>
+          <Button class="ghost" on_click="increment:requests">Add request</Button>
+        </Row>
+      </Column>
+    </Card>
+  </Column>
+</Page>

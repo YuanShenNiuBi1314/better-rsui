@@ -1,0 +1,150 @@
+<Ui title="bettterrsui · Operations" size="1320x660" theme="dark" padding="20"
+    initial="clicks=0,tab=0,region=Beijing,alerts=3,enabled=true,note=operator,queue=68">
+  <Styles>
+    <!-- One rule per role: every button inherits it, so the look stays consistent. -->
+    <Style selector="Button.primary" background="accent" rounding="12" height="42" />
+    <Style selector="Button.ghost" variant="ghost" rounding="10" height="36" font_size="13" />
+    <Style selector="Button.selected" background="surface" rounding="10" height="36" font_size="13" />
+    <Style selector="Card" rounding="18" padding="18" />
+    <Style selector="Card.flat" border="false" background="surface" />
+    <Style selector="Text.title" font_size="26" strong="true" />
+    <Style selector="Text.muted" color="muted" font_size="13" />
+    <Style selector="Text.metric" font_size="30" strong="true" />
+  </Styles>
+
+  <Row height="56" align="center">
+    <Text class="title">Operations</Text>
+    <Chip background="surface" color="success">live</Chip>
+    <Chip background="surface" color="muted">wgpu</Chip>
+    <Spacer />
+    <Button class="ghost" on_click="toggle:enabled">Pause stream</Button>
+    <Button class="primary" on_click="increment:clicks">Refresh</Button>
+  </Row>
+
+  <Spacer height="16" />
+
+  <Grid columns="250,*,300" gap="16">
+    <!-- Sidebar -->
+    <Card class="flat" fill="true">
+      <Column spacing="6" fill="true">
+        <Text class="muted">WORKSPACES</Text>
+        <Button class="selected" align="left" on_click="set:tab=0">Overview</Button>
+        <Button class="ghost" align="left" on_click="set:tab=1">Alerts</Button>
+        <Button class="ghost" align="left" on_click="set:tab=2">Settings</Button>
+        <Separator />
+        <Text class="muted">QUEUE</Text>
+        <Progress value="{{queue}}" max="100" width="200" height="8" />
+        <Text class="muted">{{queue}}% drained</Text>
+        <Separator />
+        <Text class="muted">Clicks: {{clicks}}</Text>
+        <Text class="muted">Stream: {{enabled}}</Text>
+      </Column>
+    </Card>
+
+    <!-- Main column -->
+    <Column spacing="16">
+      <Row spacing="14" height="116">
+        <Card width="186">
+          <Column spacing="2">
+            <Text class="muted">P95 latency</Text>
+            <Text class="metric">41ms</Text>
+            <Text class="muted">−12% vs last hour</Text>
+          </Column>
+        </Card>
+        <Card width="186">
+          <Column spacing="2">
+            <Text class="muted">Throughput</Text>
+            <Text class="metric">8.4k</Text>
+            <Text class="muted">events / second</Text>
+          </Column>
+        </Card>
+        <Card width="186">
+          <Column spacing="2">
+            <Text class="muted">Open alerts</Text>
+            <Text class="metric">{{alerts}}</Text>
+            <Text class="muted">2 high severity</Text>
+          </Column>
+        </Card>
+      </Row>
+
+      <Card fill="true">
+        <Tabs bind="tab">
+          <Tab title="Overview">
+            <Column spacing="12">
+              <Row height="34" align="center">
+                <Text strong="true">Drain queue</Text>
+                <Spacer />
+                <Text class="muted">{{queue}}%</Text>
+              </Row>
+              <Slider bind="queue" min="0" max="100" width="420" decimals="0" />
+              <Row height="34" align="center">
+                <Text strong="true">Ingest</Text>
+                <Spacer />
+                <Checkbox bind="enabled">Streaming enabled</Checkbox>
+              </Row>
+              <Separator />
+              <Row height="34" align="center">
+                <Text class="muted">Region</Text>
+                <ComboBox bind="region" width="180">
+                  <Option value="Beijing">Beijing</Option>
+                  <Option value="Shanghai">Shanghai</Option>
+                  <Option value="Singapore">Singapore</Option>
+                </ComboBox>
+                <Spacer />
+                <Button class="primary" on_click="reset:queue=0">Drain now</Button>
+              </Row>
+            </Column>
+          </Tab>
+          <Tab title="Alerts">
+            <Column spacing="10">
+              <Row height="30" align="center">
+                <Chip background="surface" color="danger">high</Chip>
+                <Text>Replica lag above 30s</Text>
+                <Spacer />
+                <Text class="muted">2 min ago</Text>
+              </Row>
+              <Row height="30" align="center">
+                <Chip background="surface" color="warning">warn</Chip>
+                <Text>Queue depth growing</Text>
+                <Spacer />
+                <Text class="muted">11 min ago</Text>
+              </Row>
+              <Row height="30" align="center">
+                <Chip background="surface" color="success">info</Chip>
+                <Text>Rollout finished</Text>
+                <Spacer />
+                <Text class="muted">28 min ago</Text>
+              </Row>
+            </Column>
+          </Tab>
+          <Tab title="Settings">
+            <Column spacing="12">
+              <Text class="muted">Operator name</Text>
+              <TextInput bind="note" placeholder="type here — it binds live" width="320" />
+              <Text class="muted">Current value: {{note}}</Text>
+              <Row height="36" align="center">
+                <Button class="primary" on_click="set:note=">Clear</Button>
+                <Button class="ghost" on_click="increment:alerts">Add alert</Button>
+              </Row>
+            </Column>
+          </Tab>
+        </Tabs>
+      </Card>
+    </Column>
+
+    <!-- Right rail -->
+    <Card fill="true">
+      <Column spacing="10">
+        <Text strong="true">Activity</Text>
+        <Text class="muted">Rendered from declarative XML, no Rust per widget.</Text>
+        <Separator />
+        <Row height="28" align="center"><Text>deploy · api</Text><Spacer /><Text class="muted">ok</Text></Row>
+        <Row height="28" align="center"><Text>deploy · web</Text><Spacer /><Text class="muted">ok</Text></Row>
+        <Row height="28" align="center"><Text>migrate · db</Text><Spacer /><Text class="muted">queued</Text></Row>
+        <Row height="28" align="center"><Text>rotate · keys</Text><Spacer /><Text class="muted">done</Text></Row>
+        <Separator />
+        <Button class="ghost" on_click="set:alerts=0">Clear alerts</Button>
+      </Column>
+    </Card>
+  </Grid>
+</Ui>

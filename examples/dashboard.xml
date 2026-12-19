@@ -1,0 +1,96 @@
+<Ui title="bettterrsui · Native UI" size="1180x780" theme="dark" padding="22" spacing="16" debug="true">
+  <Row spacing="20" align="top">
+    <Card width="210" padding="18" rounding="16">
+      <Column spacing="14">
+        <Text font_size="25" strong="true" color="accent">bettterrsui</Text>
+        <Text font_size="12" color="muted">NATIVE WGPU WORKSPACE</Text>
+        <Spacer height="12" />
+        <Button variant="secondary" width="174" on_click="simulate">Overview</Button>
+        <Button variant="ghost" width="174" on_click="increment">Renderer</Button>
+        <Button variant="ghost" width="174" on_click="reset">Components</Button>
+        <Button variant="ghost" width="174" on_click="decrement">XML Source</Button>
+        <Spacer height="24" />
+        <Separator />
+        <Text font_size="12" color="muted">RENDER BACKEND</Text>
+        <Text strong="true" color="success">wgpu online</Text>
+        <Text font_size="12" color="muted">Immediate mode</Text>
+        <Text font_size="12" color="muted">Zero browser runtime</Text>
+      </Column>
+    </Card>
+
+    <Column spacing="16" width="850">
+      <Row spacing="12">
+        <Column spacing="3" width="600">
+          <Text font_size="29" strong="true">Good morning, builder.</Text>
+          <Text font_size="14" color="muted">A declarative native interface with web-grade motion.</Text>
+        </Column>
+        <Button height="44" on_click="simulate">Run simulation</Button>
+      </Row>
+
+      <Row spacing="14" align="top">
+        <Card width="260" padding="18">
+          <Column spacing="8">
+            <Text font_size="12" color="muted">COMMITTED FRAMES</Text>
+            <Text font_size="31" strong="true">{{count}}</Text>
+            <Text font_size="12" color="success">Reactive state update</Text>
+          </Column>
+        </Card>
+        <Card width="260" padding="18">
+          <Column spacing="8">
+            <Text font_size="12" color="muted">GPU FRAME TIME</Text>
+            <Text font_size="31" strong="true">{{latency}}</Text>
+            <Text font_size="12" color="muted">Smoothed presentation</Text>
+          </Column>
+        </Card>
+        <Card width="260" padding="18">
+          <Column spacing="8">
+            <Text font_size="12" color="muted">RENDER PIPELINE</Text>
+            <Text font_size="31" strong="true">wgpu</Text>
+            <Text font_size="12" color="accent">Vulkan · Metal · DX12</Text>
+          </Column>
+        </Card>
+      </Row>
+
+      <Row spacing="16" align="top">
+        <Card width="530" padding="20">
+          <Column spacing="14">
+            <Text font_size="19" strong="true">Motion &amp; interaction</Text>
+            <Text font_size="13" color="muted">Every control below is declared in dashboard.xml.</Text>
+            <Row spacing="10">
+              <Button on_click="decrement">-</Button>
+              <Button on_click="increment">Commit frame</Button>
+              <Button variant="secondary" on_click="reset">Reset</Button>
+            </Row>
+            <Text font_size="13">Workload progress</Text>
+            <Progress value="{{progress}}" max="100" width="480" height="12" text="{{progress}}%" />
+            <Slider bind="volume" on_change="volume_changed" min="0" max="100" width="480" text="Render scale" decimals="0" />
+            <Checkbox bind="enabled" on_change="enabled_changed" text="Enable continuous presentation" />
+            <If when="enabled">
+              <Text font_size="12" color="success">Presentation is active. Animations use logical time.</Text>
+            </If>
+          </Column>
+        </Card>
+
+        <Card width="300" padding="20">
+          <Column spacing="13">
+            <Text font_size="19" strong="true">Live bindings</Text>
+            <Text font_size="12" color="muted">PROJECT NAME</Text>
+            <TextInput bind="name" on_change="name_changed" width="255" placeholder="Project name" />
+            <Separator />
+            <Text font_size="12" color="muted">CURRENT VALUE</Text>
+            <Text font_size="18" strong="true" color="accent">{{name}}</Text>
+            <Text font_size="12" color="muted">Scale: {{volume}}%</Text>
+            <Text font_size="12" color="muted">State is retained during hot reload.</Text>
+          </Column>
+        </Card>
+      </Row>
+
+      <Card width="850" padding="18" background="#121722">
+        <Row spacing="12">
+          <Text color="success">OK</Text>
+          <Text font_size="13">{{status}}</Text>
+        </Row>
+      </Card>
+    </Column>
+  </Row>
+</Ui>

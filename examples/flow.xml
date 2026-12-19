@@ -1,0 +1,76 @@
+<Ui title="bettterrsui · Flow layout" size="1180x760" theme="dark" padding="26" spacing="18">
+  <Row spacing="18" align="top">
+    <Column spacing="6" min_width="520">
+      <Text font_size="30" strong="true">Flow layout, declared.</Text>
+      <Text font_size="14" color="muted">Six cards, one wrap attribute. Shrink the window and they reflow instead of overlapping.</Text>
+    </Column>
+    <Button height="44" rounding="22" on_click="publish">Publish</Button>
+  </Row>
+
+  <Separator />
+
+  <Row spacing="12">
+    <Text font_size="12" color="muted">RESPONSIVE GRID</Text>
+    <Text font_size="12" color="accent">wrap = true</Text>
+  </Row>
+
+  <Row wrap="true" spacing="18" align="top">
+    <Card width="258" padding="20" rounding="18">
+      <Column spacing="8">
+        <Text font_size="12" color="muted">LAYOUT</Text>
+        <Text font_size="26" strong="true">Flow</Text>
+        <Text font_size="13" color="muted">No absolute coordinates anywhere.</Text>
+        <Progress value="100" max="100" width="218" height="8" />
+      </Column>
+    </Card>
+    <Card width="258" padding="20" rounding="18">
+      <Column spacing="8">
+        <Text font_size="12" color="muted">OVERLAP</Text>
+        <Text font_size="26" strong="true">Impossible</Text>
+        <Text font_size="13" color="muted">Every card advances the cursor.</Text>
+        <Progress value="96" max="100" width="218" height="8" />
+      </Column>
+    </Card>
+    <Card width="258" padding="20" rounding="18">
+      <Column spacing="8">
+        <Text font_size="12" color="muted">RESIZE</Text>
+        <Text font_size="26" strong="true">Reflow</Text>
+        <Text font_size="13" color="muted">4 cards, then 3, then 2.</Text>
+        <Progress value="88" max="100" width="218" height="8" />
+      </Column>
+    </Card>
+    <Card width="258" padding="20" rounding="18">
+      <Column spacing="8">
+        <Text font_size="12" color="muted">CORNERS</Text>
+        <Text font_size="26" strong="true">Soft</Text>
+        <Text font_size="13" color="muted">18 px radius, no hard frame.</Text>
+        <Progress value="80" max="100" width="218" height="8" />
+      </Column>
+    </Card>
+    <Card width="258" padding="20" rounding="18">
+      <Column spacing="8">
+        <Text font_size="12" color="muted">STATE</Text>
+        <Text font_size="26" strong="true">12</Text>
+        <Text font_size="13" color="muted">Bound to a plain Rust value.</Text>
+        <Progress value="68" max="100" width="218" height="8" />
+      </Column>
+    </Card>
+    <Card width="258" padding="20" rounding="18">
+      <Column spacing="8">
+        <Text font_size="12" color="muted">THEME</Text>
+        <Text font_size="26" strong="true">Tokens</Text>
+        <Text font_size="13" color="muted">One palette for every widget.</Text>
+        <Progress value="72" max="100" width="218" height="8" />
+      </Column>
+    </Card>
+  </Row>
+
+  <Card padding="20" rounding="16">
+    <Row spacing="16" align="center">
+      <Text font_size="13" color="muted">Try resizing the window:</Text>
+      <Text font_size="13" color="success">cards reflow, nothing is clipped</Text>
+      <Button variant="ghost" height="34" rounding="17" on_click="increment">Add frame</Button>
+      <Button variant="secondary" height="34" rounding="17" on_click="reset">Reset</Button>
+    </Row>
+  </Card>
+</Ui>

@@ -1,0 +1,60 @@
+<Ui title="bettterrsui · Plugin seats" size="1020x660" theme="dark" padding="24" spacing="14"
+    initial="clicks=0,load=64,uptime=99.2">
+  <Styles>
+    <Style selector="Text.title" font_size="26" strong="true" />
+    <Style selector="Text.muted" color="muted" font_size="13" />
+    <Style selector="Card" rounding="18" padding="18" />
+    <Style selector="Button.ghost" variant="ghost" rounding="10" height="36" font_size="13" />
+  </Styles>
+
+  <Row height="52" align="center">
+    <Text class="title">Plugin seats</Text>
+    <Chip color="muted">dynamic registry</Chip>
+    <Spacer />
+    <Button class="ghost" on_click="plugin:remove=kpi">Unmount kpi</Button>
+    <Button class="ghost" on_click="plugin:add=kpi">Mount kpi</Button>
+    <Button on_click="increment:clicks">Ping</Button>
+  </Row>
+
+  <Text class="muted">Every card below is drawn by a plugin registered at runtime. Unmount one and the seat falls back to its XML children.</Text>
+
+  <Grid columns="*,*,*" gap="14">
+    <Slot name="kpi-1" fallback="true">
+      <Card><Text class="muted">seat kpi-1 is empty</Text></Card>
+    </Slot>
+    <Slot name="kpi-2" fallback="true">
+      <Card><Text class="muted">seat kpi-2 is empty</Text></Card>
+    </Slot>
+    <Slot name="kpi-3" fallback="true">
+      <Card><Text class="muted">seat kpi-3 is empty</Text></Card>
+    </Slot>
+  </Grid>
+
+  <Spacer height="6" />
+
+  <Grid columns="*,420" gap="14">
+    <Card fill="true">
+      <Column spacing="10">
+        <Text strong="true">Custom widget</Text>
+        <Text class="muted">&lt;Custom widget="gauge"&gt; resolves through the same registry, so a plugin can ship a whole control.</Text>
+        <Custom widget="gauge" bind="load" height="170" />
+        <Slider bind="load" min="0" max="100" />
+        <Text class="muted">load = {{load}}%</Text>
+      </Column>
+    </Card>
+
+    <Card fill="true">
+      <Column spacing="8">
+        <Text strong="true">Seat rail</Text>
+        <Text class="muted">One seat, many plugins, registration order preserved.</Text>
+        <Separator />
+        <Slot name="rail" fallback="true">
+          <Text class="muted">nobody registered into `rail`</Text>
+        </Slot>
+        <Separator />
+        <Text class="muted">ping count: {{clicks}}</Text>
+        <Text class="muted">uptime: {{uptime}}%</Text>
+      </Column>
+    </Card>
+  </Grid>
+</Ui>

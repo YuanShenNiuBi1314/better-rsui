@@ -1,0 +1,73 @@
+<Ui title="bettterrsui · data templates" size="1040x700" theme="dark" padding="20" spacing="12"
+    initial="picked=-">
+  <Styles>
+    <Style selector="Text.hint" color="muted" font_size="12" />
+    <Style selector="Text.header" color="muted" font_size="11" strong="true" />
+    <Style selector="Card" rounding="16" padding="16" />
+    <Style selector="Button.ghost" variant="ghost" rounding="9" height="30" font_size="12" />
+    <Style selector="Card:hover" background="#7F84FF" />
+  </Styles>
+
+  <Row height="44" spacing="10">
+    <Text size="24" strong="true">Queue · 数据模板</Text>
+    <Chip color="success">{{rows}} rows</Chip>
+    <Chip color="muted">列宽对齐</Chip>
+    <Spacer />
+    <Button class="ghost" on_click="notify=表格|{{picked}}">Notify selection</Button>
+  </Row>
+
+  <Grid columns="*,*,*,*" rows="96,96" gap="10">
+    <Card fill="true" row="0" col="0" colspan="2" background="surface">
+      <Column spacing="6">
+        <Text class="hint">colspan=2 · 1 000 行虚拟化列表</Text>
+        <Text size="22" strong="true">{{rows}}</Text>
+        <Text class="hint">每帧只布局可见行（row_height=34）</Text>
+      </Column>
+    </Card>
+    <Card fill="true" row="0" col="2">
+      <Column spacing="6">
+        <Text class="hint">样式继承</Text>
+        <Text class="hint">color / font_size 从父节点向下继承</Text>
+      </Column>
+    </Card>
+    <Card fill="true" row="0" col="3" rowspan="2">
+      <Column spacing="6">
+        <Text class="hint">rowspan=2</Text>
+        <Text class="hint">悬停这张卡：描边亮起（:hover）</Text>
+      </Column>
+    </Card>
+    <Card fill="true" row="1" col="0"><Text class="hint">row 1 · col 0</Text></Card>
+    <Card fill="true" row="1" col="1"><Text class="hint">row 1 · col 1</Text></Card>
+    <Card fill="true" row="1" col="2"><Text class="hint">row 1 · col 2</Text></Card>
+  </Grid>
+
+  <Separator />
+
+  <Row height="22" spacing="10">
+    <Text width="90" class="header">ID</Text>
+    <Text width="260" class="header">TITLE</Text>
+    <Text width="96" class="header">STATE</Text>
+    <Text width="120" class="header">OWNER</Text>
+    <Text class="header">ACTION</Text>
+    <Spacer />
+  </Row>
+
+  <For bind="rows" item="row" virtualized="true" row_height="34" height="300">
+    <Row height="32" spacing="10" align="center">
+      <Text width="90" class="hint">{{row.id}}</Text>
+      <Text width="260">{{row.title}}</Text>
+      <Chip background="{{row.tone}}" color="text">{{row.state}}</Chip>
+      <Text width="120" class="hint">{{row.owner}}</Text>
+      <Button class="ghost" on_click="set:picked={{row.id}}">open</Button>
+    </Row>
+  </For>
+
+  <Separator />
+
+  <Row height="24" spacing="10">
+    <Text class="hint">picked</Text>
+    <Chip color="muted">{{picked}}</Chip>
+    <Spacer />
+    <Text class="hint">bettterrsui · 数据模板 / 跨行跨列 / 伪类 / 继承</Text>
+  </Row>
+</Ui>

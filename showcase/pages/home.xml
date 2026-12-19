@@ -1,0 +1,85 @@
+<Page id="home" title="首页">
+  <Column spacing="12">
+    <Card background="#ffffff12" border="true" padding="20">
+      <Grid columns="*,380" gap="18">
+        <Column spacing="8">
+          <Text class="tag">BETTERRSUI 0.1.0 · WGPU · 声明式 XML / XAML</Text>
+          <Text class="h1">桌面 UI，像写网页一样简单</Text>
+          <Text class="h2" wrap="true">没有相互遮挡，没有大黑方角边框：圆角、柔光、玻璃层叠，深浅色内建切换，文字自动高对比描边。下面每个按钮都能点，点下去状态栏和日志文件都会记录。</Text>
+          <Spacer height="4" />
+          <Row spacing="8" height="36">
+            <Button id="hero-theme" variant="primary" on_click="nav:theme">主题与背景</Button>
+            <Button class="ghost" id="hero-motion" on_click="nav:motion">动画与特效</Button>
+            <Button class="ghost" id="hero-heavy" on_click="nav:heavy">重页面缓存</Button>
+            <Button class="ghost" id="hero-plugins" on_click="nav:plugins">五个插件</Button>
+          </Row>
+        </Column>
+        <Column spacing="8">
+          <Custom widget="spark" />
+          <Slider id="home-load" bind="load" min="0" max="100" decimals="0" text="%" />
+        </Column>
+      </Grid>
+    </Card>
+
+    <Grid columns="*,*,*" gap="12">
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">01 · 动态背景</Text>
+          <Text strong="true" font_size="15">视频 / SVG / 自定义渲染器</Text>
+          <Text class="h2" wrap="true">background="video:assets/aurora.gif" 循环播放，或用一行 Rust 闭包画任何东西。</Text>
+          <Spacer height="2" />
+          <Row spacing="8" height="32">
+            <Button class="ghost" id="home-bg-video" on_click="bg:video:assets/aurora.gif">播放视频背景</Button>
+            <Button class="ghost" id="home-bg-stars" on_click="bg:custom:stars">星空渲染器</Button>
+          </Row>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">02 · 不遮挡</Text>
+          <Text strong="true" font_size="15">五个浮层插件自动排开</Text>
+          <Text class="h2" wrap="true">悬浮球、Dock、正在播放、性能 HUD、通知中心都声明在同一席位，冲突时自动错位。</Text>
+          <Spacer height="2" />
+          <Row spacing="8" height="32">
+            <Button class="ghost" id="home-toast" on_click="toast:欢迎|这是一条从页面触发的浮层通知">弹一条通知</Button>
+            <Button class="ghost" id="home-orbs" on_click="plugin:toggle=orb">卸载 / 挂载悬浮球</Button>
+          </Row>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">03 · 页面缓存</Text>
+          <Text strong="true" font_size="15">几十 MB 内存换复杂页面不卡</Text>
+          <Text class="h2" wrap="true">cache="true" 把整页图形记录成形状缓存；状态不变、指针离开时直接回放，不重走控件树。</Text>
+          <Spacer height="2" />
+          <Row spacing="8" height="32">
+            <Button class="ghost" id="home-heavy" on_click="nav:heavy">生成 300 行重页面</Button>
+          </Row>
+        </Column>
+      </Card>
+    </Grid>
+
+    <Grid columns="*,*,*" gap="12">
+      <Card background="#ffffff0a" border="true">
+        <Column spacing="4">
+          <Text class="tag">自动高对比描边</Text>
+          <Text class="h2" wrap="true">默认自动给文字加与背景反转的细描边；把背景改成任何图片、视频或极亮极暗的渐变都依然可读。contrast="off" 可显式关闭。</Text>
+        </Column>
+      </Card>
+      <Card background="#ffffff0a" border="true">
+        <Column spacing="4">
+          <Text class="tag">内建深浅色</Text>
+          <Text class="h2" wrap="true">theme="auto" 跟随系统；也可以随时 theme:toggle / light / dark，所有令牌同步切换。</Text>
+        </Column>
+      </Card>
+      <Card background="#ffffff0a" border="true">
+        <Column spacing="4">
+          <Text class="tag">非阻塞系统事件</Text>
+          <Text class="h2" wrap="true">通知、选择文件、确认框默认在后台线程跑，UI 永远不卡；只有 action 写成 blocking: 前缀才阻塞。</Text>
+        </Column>
+      </Card>
+    </Grid>
+
+    <Spacer height="120" />
+  </Column>
+</Page>

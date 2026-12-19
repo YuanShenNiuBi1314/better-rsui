@@ -1,0 +1,43 @@
+<Page id="overview" title="Overview">
+  <Column fill="true" spacing="12">
+    <Grid columns="*,*,*" gap="12">
+      <Card fill="true">
+        <Column spacing="6">
+          <Text class="hint">requests</Text>
+          <Text size="30" strong="true">{{requests}}</Text>
+          <Button class="ghost" on_click="increment:requests">Add one</Button>
+        </Column>
+      </Card>
+      <Card fill="true">
+        <Column spacing="6">
+          <Text class="hint">workers</Text>
+          <Text size="30" strong="true">{{threads}}</Text>
+          <Slider bind="threads" min="1" max="32" show_value="true" />
+        </Column>
+      </Card>
+      <Card fill="true">
+        <Column spacing="6">
+          <Text class="hint">open tickets</Text>
+          <Text size="30" strong="true">{{tickets}}</Text>
+          <Button class="ghost" on_click="decrement:tickets">Resolve one</Button>
+        </Column>
+      </Card>
+    </Grid>
+
+    <Card fill="true">
+      <Column spacing="10">
+        <Row spacing="10" align="center">
+          <Text class="section" size="12" color="muted">LOAD</Text>
+          <Spacer />
+          <Text class="hint">{{threads}} workers busy</Text>
+        </Row>
+        <Progress bind="threads" max="32" />
+        <Row spacing="8">
+          <Button on_click="set:threads=4">4 workers</Button>
+          <Button on_click="set:threads=16">16 workers</Button>
+          <Button variant="danger" on_click="reset:requests">Reset counters</Button>
+        </Row>
+      </Column>
+    </Card>
+  </Column>
+</Page>

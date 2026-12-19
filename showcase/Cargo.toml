@@ -1,0 +1,15 @@
+[package]
+name = "showcase"
+version = "0.1.0-nt"
+edition = "2024"
+publish = false
+
+[dependencies]
+bettterrsui = { path = ".." }
+image = { version = "0.25", default-features = false, features = ["gif", "png"] }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

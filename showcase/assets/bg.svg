@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1230"/>
+      <stop offset="0.45" stop-color="#1b1650"/>
+      <stop offset="0.8" stop-color="#0e3b52"/>
+      <stop offset="1" stop-color="#062a3a"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.78" cy="0.22" r="0.55">
+      <stop offset="0" stop-color="#7c6cff" stop-opacity="0.75"/>
+      <stop offset="0.5" stop-color="#7c6cff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#7c6cff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.16" cy="0.86" r="0.6">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#22d3ee" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wave1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b7cfa" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="wave2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a855f7" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ec4899" stop-opacity="0.22"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="800" fill="url(#sky)"/>
+  <rect width="1280" height="800" fill="url(#glowA)"/>
+  <rect width="1280" height="800" fill="url(#glowB)"/>
+
+  <!-- layered silk ribbons -->
+  <path d="M0,560 C220,470 380,640 620,560 C860,480 1010,600 1280,500 L1280,800 L0,800 Z" fill="url(#wave1)"/>
+  <path d="M0,640 C180,590 420,700 660,630 C900,560 1080,680 1280,620 L1280,800 L0,800 Z" fill="url(#wave2)"/>
+  <path d="M0,720 C260,670 520,760 760,710 C980,664 1140,740 1280,700 L1280,800 L0,800 Z" fill="#060b1f" fill-opacity="0.55"/>
+
+  <!-- hairline contour curves -->
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="1.5">
+    <path d="M-40,240 C240,140 460,330 760,230 C980,160 1160,230 1320,190"/>
+    <path d="M-40,290 C250,190 470,380 770,280 C990,210 1170,280 1320,240"/>
+    <path d="M-40,340 C260,240 480,430 780,330 C1000,260 1180,330 1320,290"/>
+    <path d="M-40,390 C270,290 490,480 790,380 C1010,310 1190,380 1320,340"/>
+  </g>
+
+  <!-- moon -->
+  <circle cx="990" cy="180" r="64" fill="#fef3c7" fill-opacity="0.9"/>
+  <circle cx="990" cy="180" r="96" fill="#fef3c7" fill-opacity="0.12"/>
+
+  <!-- stars -->
+  <g fill="#ffffff">
+    <circle cx="120" cy="90" r="1.6" fill-opacity="0.9"/>
+    <circle cx="260" cy="150" r="1.2" fill-opacity="0.7"/>
+    <circle cx="410" cy="70" r="1.8" fill-opacity="0.85"/>
+    <circle cx="540" cy="180" r="1.1" fill-opacity="0.6"/>
+    <circle cx="680" cy="110" r="1.5" fill-opacity="0.8"/>
+    <circle cx="820" cy="60" r="1.3" fill-opacity="0.7"/>
+    <circle cx="1140" cy="120" r="1.7" fill-opacity="0.85"/>
+    <circle cx="1220" cy="330" r="1.2" fill-opacity="0.6"/>
+    <circle cx="80" cy="380" r="1.4" fill-opacity="0.7"/>
+    <circle cx="350" cy="260" r="1.1" fill-opacity="0.55"/>
+  </g>
+</svg>

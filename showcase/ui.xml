@@ -1,0 +1,35 @@
+<Ui title="bettterrsui · Showcase" width="1360" height="720" theme="auto"
+    contrast="auto" backdrop="acrylic" glass="true" glass_alpha="186"
+    background="gradient:window,surface,accent,135"
+    radius="14" spacing="12" font_size="14" animation_ms="180" cache_mb="64" padding="12"
+    responsive="true" design_width="1360" design_height="720" min_zoom="0.6" max_zoom="1.8"
+    initial="tab=0,seg=0,clicks=0,status=就绪,media.playing=true,media.track=0,toast.seq=0,toast.last=,toast.title=bettterrsui,load=48,query=,rows=0,nodes=0,volume=64,notify-ok=false,picked=—">
+
+  <Styles>
+    <Style selector="Text.tag" font_size="11" color="muted" />
+    <Style selector="Text.h1" font_size="26" strong="true" />
+    <Style selector="Text.h2" font_size="13" color="muted" />
+    <Style selector="Card" rounding="16" padding="14" />
+    <Style selector="Button.ghost" background="#00000000" height="32" rounding="10" />
+    <Style selector="Button.ghost:hover" background="#ffffff1f" />
+  </Styles>
+
+  <Column spacing="0">
+    <!-- top bar: brand and live runtime chips on the left, right side is reserved for the HUD plugin -->
+    <Row align="center" spacing="8" height="38">
+      <Text strong="true" font_size="17" color="accent">●</Text>
+      <Text strong="true" font_size="16">bettterrsui</Text>
+      <Text class="tag">SHOWCASE · WGPU · XML</Text>
+      <Spacer />
+      <Chip background="accent">主题 {{theme.mode}}</Chip>
+      <Chip background="surface">描边 {{contrast}}</Chip>
+      <Chip background="surface">背景 {{background}}</Chip>
+      <Spacer width="230" />
+    </Row>
+    <Spacer height="10" />
+
+    <Pages id="main-pages" bind="page" variant="segment" animation="genie" animation_ms="560" cache="true" strip_height="42" />
+
+    <Slot name="showcase-floats" fallback="false" placeholder="false" />
+  </Column>
+</Ui>

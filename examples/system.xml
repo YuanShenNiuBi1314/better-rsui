@@ -1,0 +1,57 @@
+<Ui title="bettterrsui · Native system" size="920x660" theme="dark" padding="24" spacing="14"
+    initial="path=not picked,folder=not picked,saved=not saved,confirm=pending">
+  <Styles>
+    <Style selector="Text.title" font_size="26" strong="true" />
+    <Style selector="Text.muted" color="muted" font_size="13" />
+    <Style selector="Card" rounding="18" padding="18" />
+    <Style selector="Button.ghost" variant="ghost" rounding="10" height="36" font_size="13" />
+  </Styles>
+
+  <Row height="52" align="center">
+    <Text class="title">Native system</Text>
+    <Chip color="muted">rfd + notify-rust</Chip>
+    <Spacer />
+    <Button class="ghost" on_click="notify=Bettterrsui|System channel is live">Notify</Button>
+  </Row>
+
+  <Text class="muted">Every button below is pure XML. The action string is parsed into a native request — no Rust glue per dialog.</Text>
+
+  <Grid columns="*,*" gap="14">
+    <Card fill="true">
+      <Column spacing="10">
+        <Text strong="true">Dialogs</Text>
+        <Button on_click="dialog:info=Saved|All changes were written to disk">Info dialog</Button>
+        <Button class="ghost" on_click="dialog:warn=Slow disk|Rendering may stutter">Warning dialog</Button>
+        <Button class="ghost" on_click="dialog:error=Crash|The worker exited with code 9">Error dialog</Button>
+        <Separator />
+        <Button class="ghost" on_click="confirm:confirm=Delete everything?|This cannot be undone">Ask for confirmation</Button>
+        <Text class="muted">answer: {{confirm}}</Text>
+      </Column>
+    </Card>
+
+    <Card fill="true">
+      <Column spacing="10">
+        <Text strong="true">Pickers</Text>
+        <Button on_click="pick:file=path=*.png">Pick an image</Button>
+        <Text class="muted">file: {{path}}</Text>
+        <Button class="ghost" on_click="pick:folder=folder">Pick a folder</Button>
+        <Text class="muted">folder: {{folder}}</Text>
+        <Button class="ghost" on_click="pick:save=saved=report.txt">Choose save path</Button>
+        <Text class="muted">save to: {{saved}}</Text>
+      </Column>
+    </Card>
+  </Grid>
+
+  <Card fill="true">
+    <Column spacing="8">
+      <Text strong="true">Window state, mirrored automatically</Text>
+      <Text class="muted">WPF-style lifecycle events land in state, so XML can bind them without a callback.</Text>
+      <Row spacing="18">
+        <Text class="muted">width {{window.width}}</Text>
+        <Text class="muted">height {{window.height}}</Text>
+        <Text class="muted">focused {{window.focused}}</Text>
+        <Text class="muted">last event {{window.event}}</Text>
+      </Row>
+    </Column>
+  </Card>
+</Ui>

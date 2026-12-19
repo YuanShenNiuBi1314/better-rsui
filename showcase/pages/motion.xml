@@ -1,0 +1,81 @@
+<Page id="motion" title="动画与特效">
+  <Column spacing="12">
+    <Card background="#ffffff12" border="true" padding="18">
+      <Column spacing="6">
+        <Text class="tag">页面转场 · 预装 11 种</Text>
+        <Text strong="true" font_size="16">切换顶部标签试试：当前用的是 genie（从右下角扭曲飞出，像 macOS 开软件）</Text>
+        <Text class="h2" wrap="true">在 XML 里只写一句：&lt;Pages animation="genie" animation_ms="560" /&gt;，或者给 &lt;Tabs&gt; / 任意页面根节点加 animation="…"。预设名大小写不敏感，还带别名（twist / mac / launch 都等于 genie）。</Text>
+        <Row spacing="8" height="34">
+          <Button id="mo-home" variant="primary" on_click="nav:home">回首页</Button>
+          <Button class="ghost" id="mo-theme" on_click="nav:theme">主题与背景</Button>
+          <Button class="ghost" id="mo-heavy" on_click="nav:heavy">重页面缓存</Button>
+          <Button class="ghost" id="mo-plugins" on_click="nav:plugins">五个插件</Button>
+        </Row>
+      </Column>
+    </Card>
+
+    <Grid columns="*,*,*" gap="12">
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="4">
+          <Text class="tag">genie · 默认 520 ms</Text>
+          <Text class="h2" wrap="true">从右下角扭转、挤压、飞出，再展开归位（macOS 启动效果）。别名 twist / mac / launch。</Text>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="4">
+          <Text class="tag">swirl · 420 ms</Text>
+          <Text class="h2" wrap="true">绕中心旋转 + 缩放，像风车一样转进来。</Text>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="4">
+          <Text class="tag">unfold · 380 ms</Text>
+          <Text class="h2" wrap="true">从左侧像折扇一样横向展开。</Text>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="4">
+          <Text class="tag">pop · 280 ms</Text>
+          <Text class="h2" wrap="true">从 86% 弹到 100%，带一点回弹过冲。</Text>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="4">
+          <Text class="tag">slide-up / down / left / right · 260 ms</Text>
+          <Text class="h2" wrap="true">四个方向滑入，页面内容整体位移，不遮挡相邻内容。</Text>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="4">
+          <Text class="tag">fall · 460 ms · zoom · 240 ms · fade · 200 ms</Text>
+          <Text class="h2" wrap="true">从上方掉落并弹一下；从 130% 缩回；原地淡入。</Text>
+        </Column>
+      </Card>
+    </Grid>
+
+    <Card background="#ffffff0e" border="true">
+      <Column spacing="8">
+        <Text class="tag">标签栏样式</Text>
+        <Text class="h2" wrap="true">除了常见的药丸式（pill），还有 quieter 的下划线式（underline，在照片或视频背景上更耐看）和分段控件式（segment，就是你现在看到的顶部标签条：半透明轨道 + 高亮滑块）。写法：variant="pill | underline | segment"。</Text>
+        <Row spacing="8" height="32">
+          <Chip background="accent">当前 Pages 使用 segment</Chip>
+          <Chip background="surface">Tabs 也支持同样三种</Chip>
+          <Chip background="surface">strip_height 可调</Chip>
+        </Row>
+      </Column>
+    </Card>
+
+    <Card background="#ffffff0e" border="true">
+      <Column spacing="8">
+        <Text class="tag">浮层动画 · 五个插件</Text>
+        <Text class="h2" wrap="true">右下角悬浮球点击展开卫星按钮（弹性靠近），左下角「正在播放」有旋转唱片与均衡器条，顶部中央的通知会滑入、淡出并在 3.6 秒后自动退场。浮层之间用 floating::place 自动错位，声明在同一锚点也不会相互遮挡。</Text>
+        <Row spacing="8" height="32">
+          <Button class="ghost" id="mo-toast" on_click="toast:动效|通知滑入、停留、淡出，全程不阻塞 UI">弹一条通知</Button>
+          <Button class="ghost" id="mo-plugin" on_click="plugin:toggle=hud">卸载 / 挂载 HUD</Button>
+        </Row>
+      </Column>
+    </Card>
+
+    <Spacer height="120" />
+  </Column>
+</Page>

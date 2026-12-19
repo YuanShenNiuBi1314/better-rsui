@@ -1,0 +1,44 @@
+<Ui title="bettterrsui · Clickable" size="900x620" theme="dark" padding="24" spacing="16" initial="clicks=0,enabled=false,volume=72,name=Builder,status=ready">
+  <Row spacing="16" align="top">
+    <Column spacing="6" min_width="470">
+      <Text font_size="28" strong="true">Click everything.</Text>
+      <Text font_size="13" color="muted">Pure XML: buttons mutate state through declared actions, no Rust callback.</Text>
+    </Column>
+    <Button height="42" rounding="21" on_click="increment:clicks">Count +1</Button>
+  </Row>
+
+  <Separator />
+
+  <Row spacing="16" align="top">
+    <Card width="290" padding="20" rounding="18">
+      <Column spacing="10">
+        <Text font_size="12" color="muted">BUTTON CLICKS</Text>
+        <Text font_size="34" strong="true" color="accent">{{clicks}}</Text>
+        <Button on_click="increment:clicks" height="38" rounding="19">Add one</Button>
+        <Button variant="secondary" on_click="reset:clicks=0" height="38" rounding="19">Reset</Button>
+      </Column>
+    </Card>
+
+    <Card width="260" padding="20" rounding="18">
+      <Column spacing="10">
+        <Text font_size="12" color="muted">CHECKBOX</Text>
+        <Checkbox bind="enabled" text="Continuous repaint" />
+        <If when="enabled">
+          <Text font_size="14" color="success">enabled = true</Text>
+        </If>
+        <Text font_size="12" color="muted">SLIDER · RENDER SCALE</Text>
+        <Text font_size="26" strong="true">{{volume}}%</Text>
+        <Slider bind="volume" min="0" max="100" width="220" decimals="0" />
+      </Column>
+    </Card>
+  </Row>
+
+  <Card padding="20" rounding="16">
+    <Column spacing="10">
+      <Text font_size="12" color="muted">TEXT INPUT</Text>
+      <TextInput bind="name" width="320" placeholder="Type a project name" on_change="set:status=typed" />
+      <Text font_size="15">Hello, {{name}}</Text>
+      <Text font_size="12" color="muted">status: {{status}}</Text>
+    </Column>
+  </Card>
+</Ui>

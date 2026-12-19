@@ -1,1 +1,401 @@
 # bettterrsui
+
+**用 XML / XAML 写 Rust 桌面程序 —— 像写网页一样简单，跑起来是原生。**
+**Native Rust desktop GUI in declarative XML / XAML — web-like authoring, native speed.**
+
+`0.1.0-nt` · 作者 / Author: **Beijing Academy ZiYi Zhang** · License: MIT OR Apache-2.0
+
+[中文](#中文) · [English](#english) · [XML 参考](docs/XML.md) · [XAML 参考](docs/XAML.md) · [架构](docs/ARCHITECTURE.md) · [与 egui 对比](docs/EGUI-VS-BETTERRSUI.md) · [基准](docs/BENCHMARKS.md)
+
+![blurred desktop background](docs/images/desktop-bg-lake.png)
+
+---
+
+## 中文
+
+### 这是什么
+
+`bettterrsui` 是建在 `egui` / `eframe 0.38` + `wgpu` 之上的**声明式 UI 运行时**：
+
+- **界面** 用 XML（或 WPF 风格的 XAML 子集）描述，41 种节点开箱即用；
+- **样式** 用 `<Styles>` + 选择器描述（`Button.primary`、`:hover`、`:focus`、`:disabled`，类 CSS 的继承与类匹配）；
+- **行为** 用动作串描述（`on_click="increment:count"`、`set:tab=0`、`theme:dark`…），只有没被识别的动作才需要写 Rust；
+- **交付** 没有 Chromium、Node 或 WebView —— 产物就是一个原生可执行文件，`bettterrsui bundle` 能把 XML 直接编进二进制做单文件绿色版。
+
+一句话：**egui 的性能与零依赖 + Web 式的声明开发体验**。
+
+### 我们觉得它好在哪（以及诚实的边界）
+
+- **同样的界面，代码量是手写 egui 的零头。** 仓库里的对照实验用 500 行级别的界面分别手写 egui 与用 XML 驱动；两者帧率打平（60 fps），XML 版每帧 CPU 约是手写版的 1.8 倍（0.37 ms vs 0.21 ms），只占 16.7 ms 预算的 2.2%。省掉的是布局、绑定、样式与动画的样板代码。
+- **egui 本身没有、我们补齐的能力**：
+  - **动态背景全家桶**：渐变 / 位图 / SVG / 视频循环（GIF·APNG·WebP·MP4-H.264）/ 自定义渲染器 / **桌面壁纸实时虚化**，运行中随意切换；
+  - **桌面背景虚化**：读取系统当前壁纸，按显示器坐标逐像素对齐窗口、模糊后画在窗口底层；用户换壁纸 1.5 秒内自动跟随，无需重启（这是 egui / eframe 里拿不到的能力）；
+  - **插件席位**：`<Slot>` + `floating::place()`，多个插件声明到同一位置会自动排开，不重叠；
+  - **页面形状缓存**：复杂页（1800+ 节点）开缓存后每帧 CPU 从 4.24 ms 降到 0.25 ms（用几十 KB 内存换的），字体图集重建时自动失效重建；
+  - **自动高对比描边**：给每段文字自动加一层背景反色细描边，换成任何壁纸/视频都读得清，显式 `contrast="off"` 才关闭；
+  - **11 种转场动画**（genie / swirl / unfold / fall / zoom / pop / slide…），新标签页像 macOS 启动台一样从角落扭曲飞出；
+  - **响应式缩放**：窗口缩放时按设计尺寸等比缩放 UI，超出内容自动进滚动区，不会出现“缩一半拖不回来”；
+  - **原生系统能力**：系统对话框、确认框、文件/目录/保存选择框、通知、剪贴板，一行动作串调用，全部后台线程非阻塞；
+  - **内建深浅色**（`theme="auto|light|dark"`）、透明玻璃窗（Acrylic / Mica / Tabbed / Blur，Windows `SetWindowCompositionAttribute`）。
+
+**边界**（不吹大）：当前是 `0.1.0-nt` 预览版；XAML 只覆盖文档化的子集（不支持 `ControlTemplate` / Storyboard，加载时会带行号报错而不是静默降级）；无绝对定位（`Area`）；无 XML→Rust 代码生成（解释执行节点树）；伪类只覆盖 `:hover/:focus/:disabled`；无完整 CSS 层叠，节点属性仍是最高优先级。详见 [docs/EGUI-VS-BETTERRSUI.md](docs/EGUI-VS-BETTERRSUI.md)。
+
+### 快速开始
+
+需要 **Rust 1.95+**（edition 2024）。
+
+```bash
+git clone https://github.com/YuanShenNiuBi1314/bettterrsui.git
+cd bettterrsui
+cargo run -- run examples/gallery.xml      # 全控件画廊
+cargo run -- run examples/showcase.xml     # 栅格 + 样式表 + 标签页 + 声明式交互
+cargo run -- run examples/system.xml       # 原生对话框 / 文件选择 / 通知 / 窗口事件
+cargo run -- run examples/settings.xaml    # XAML 页面
+cargo run -- run examples/dock.xml         # Dock 五区
+cd showcase && cargo run --release         # 完整验收程序（见下文“showcase 示例”）
+```
+
+CLI：
+
+```bash
+bettterrsui check ui.xml                   # 校验并报告带行号的错误/警告
+bettterrsui run ui.xml                     # 运行（.xaml 自动识别）
+bettterrsui bundle ui.xml -o build/ops     # 生成单文件绿色版 crate
+```
+
+### 最小应用
+
+```rust,no_run
+use bettterrsui::AppBuilder;
+
+fn main() -> bettterrsui::Result<()> {
+    AppBuilder::from_xml(r#"
+        <Ui title="Counter" size="640x420" theme="dark">
+            <Card>
+                <Column spacing="16">
+                    <Text font_size="28" strong="true">Count: {{count}}</Text>
+                    <Button on_click="increment:count">Increment</Button>
+                    <Slider bind="volume" min="0" max="100" />
+                </Column>
+            </Card>
+        </Ui>
+    "#)?
+    .with_state("count", 0)
+    .with_state("volume", 50.0)
+    .launch()
+}
+```
+
+### XML：布局、样式与绑定
+
+```xml
+<Ui title="Operations" size="1320x660" theme="dark" padding="20" initial="tab=0,queue=68">
+  <Styles>
+    <Style selector="Button.primary" background="accent" rounding="12" height="42" />
+    <Style selector="Card" rounding="18" padding="18" />
+    <Style selector="Text.title" font_size="26" strong="true" />
+  </Styles>
+
+  <Text class="title">Operations</Text>
+
+  <Grid columns="250,*,300" gap="16">
+    <Card fill="true">
+      <Column spacing="8">
+        <Text class="muted">WORKSPACES</Text>
+        <Button variant="ghost" align="left" on_click="set:tab=0">Overview</Button>
+      </Column>
+    </Card>
+
+    <Card fill="true">
+      <Tabs bind="tab">
+        <Tab title="Overview">
+          <Slider bind="queue" min="0" max="100" decimals="0" />
+          <ComboBox bind="region" width="180">
+            <Option value="Beijing">Beijing</Option>
+            <Option value="Shanghai">Shanghai</Option>
+          </ComboBox>
+          <Button class="primary" on_click="reset:queue=0">Drain now</Button>
+        </Tab>
+        <Tab title="Settings">
+          <TextInput bind="note" placeholder="binds live" />
+        </Tab>
+      </Tabs>
+    </Card>
+
+    <Card fill="true">
+      <Text>Bound: {{note}}</Text>
+    </Card>
+  </Grid>
+</Ui>
+```
+
+三列栅格 `250,*,300`：固定像素列、吃剩余空间的权重列、固定右栏；`*` 列不会窄于内容最小宽度，溢出只裁剪不压邻居。
+
+### 动作串速查（不用写回调）
+
+| 动作 | 作用 |
+|---|---|
+| `set:key=value` / `toggle:key` / `increment:key` / `reset:key=0` | 改状态（支持插值 `{{item.id}}`） |
+| `theme:toggle\|light\|dark\|auto` | 切换深浅色 / 跟随系统 |
+| `contrast:auto\|strong\|off` | 自动高对比描边 |
+| `glass:on\|off\|toggle`、`backdrop:acrylic\|mica\|tabbed\|blur\|none` | 玻璃面板 / 窗口材质 |
+| `bg:gradient:…\|image:…\|svg:…\|video:…\|custom:name\|desktop\|desktop:path\|none` | 切换动态背景 |
+| `plugin:add\|remove\|toggle=名字` | 挂载 / 卸载插件 |
+| `dialog:info\|warn\|error=…`、`confirm:key=…`、`pick:file\|folder\|save=`、`notify=…`、`copy=…` | 原生系统能力，全部非阻塞 |
+| `pages:reload`、`theme:*`、`window.*` 状态 | 动态页面重扫 / 窗口事件镜像（尺寸、焦点、最大化、缩放） |
+
+### 动态背景与桌面虚化
+
+根属性 `<Ui background="…">` 或动作 `on_click="bg:…"`：
+
+| 写法 | 效果 |
+|---|---|
+| `gradient:#1b1f3a,#7166ff,135` | 多段线性渐变（可写主题令牌） |
+| `image:bg.png` / `svg:bg.svg` / `video:loop.gif`（或 MP4） | 位图 / 矢量 / 循环视频，`background_blur="24"` 可整体模糊 |
+| `custom:stars` | 自己写的渲染器（闭包直接拿 `egui::Painter` + 时间） |
+| `desktop` / `desktop:<路径>` | **当前系统壁纸的虚化版**：按显示器坐标对齐窗口，换壁纸 1.5 s 内自动重载 |
+
+```rust,no_run
+// Rust 侧同样一行：
+let app = bettterrsui::AppBuilder::from_file("ui.xml")?
+    .with_background(bettterrsui::background::DesktopBackground::new(None).blur(24.0));
+```
+
+虚化的窗口里仍然看得见桌面：壁纸上是“BRS”，窗口里就是虚化的“BRS”，位置一模一样。
+
+![desktop blur on a test wallpaper](docs/images/desktop-bg-live.png)
+
+### 加载 XAML
+
+```rust,no_run
+let app = bettterrsui::AppBuilder::from_xaml(r#"
+    <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Hi">
+        <StackPanel>
+            <TextBlock Text="Hello" FontSize="24" />
+            <Button Content="Click" />
+        </StackPanel>
+    </Window>"#)?;
+app.launch()
+```
+
+`Document::load` 按扩展名自动选方言；不支持的属性不会被悄悄丢掉，而是在 `check` 与启动时打印带行号的警告。
+
+### 动态页面、插件席位与单文件交付
+
+- **动态页面**：`pages_dir="pages"` + `<Pages bind="page" />`，目录里每个 `<Page>` 文件就是一张页；运行中往目录里丢文件、`pages:reload` 后页签立即出现，页面共用外壳状态，坏页只在原位报错。也可从 Rust 用 `XmlPage::inline` / `PageRegistry` 推送。
+- **插件席位**：`<Slot name="kpi" />` 由运行时注册表填充，`plugin:add/remove/toggle` 动态挂载卸载；同一锚点声明多个浮层会自动排开（`floating::anchor` + `floating::place`）。
+- **单文件交付**：
+
+```bash
+bettterrsui bundle examples/showcase.xml -o build/ops --name ops-console
+cd build/ops && cargo build --release     # target/release/ops-console 即单文件，XML 已编译进去
+```
+
+### showcase 示例（`showcase/`）
+
+![showcase](docs/images/desktop-bg-lake.png)
+
+`showcase/` 是复杂度拉满的验收程序：1360×720，5 个页面（首页 / 主题与背景 / 动画与特效 / 重页面·缓存 / 插件）、5 个插件（悬浮球、底部 dock、媒体播放卡、性能 HUD、通知中心）、11 种转场、动态背景与桌面虚化、形状缓存（300 行 `<For>` 页 1800+ 节点）、响应式缩放、自动描边、深浅色切换。
+
+```bash
+cd showcase && cargo run --release
+```
+
+- 环境变量：`SHOWCASE_PAGE=theme`（启动进指定页）、`SHOWCASE_BG=desktop`（桌面壁纸虚化启动）、`SHOWCASE_DIR=<dir>`（assets 所在目录）。
+- 在「主题与背景」页点 **桌面背景虚化** 即可看到当前桌面壁纸的虚化版（换成带大字的壁纸效果最直观）。
+- Windows 可执行文件版本见 GitHub Releases 附件 `showcase-windows-x64.zip`（解压双击 `showcase.exe`）。
+
+### 访问 wgpu / 嵌入现有应用
+
+- `on_setup(|cc| …)` 在原生图形上下文创建后执行，可拿到共享的 `adapter / device / queue` 注册自定义 `egui_wgpu` 回调；`bettterrsui::{egui, wgpu, eframe}` 直接 re-export。
+- `XmlRuntime::new(document, state, theme)` 可以嵌进任何已有 `eframe::App`，在 `ui()` 里调 `runtime.show(ui)`。
+
+### 文档
+
+- [docs/XML.md](docs/XML.md) — 节点与属性权威参考
+- [docs/XAML.md](docs/XAML.md) — XAML 子集映射与限制
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 模块与数据流
+- [docs/EGUI-VS-BETTERRSUI.md](docs/EGUI-VS-BETTERRSUI.md) — 与 egui 的逐项能力对比和优化点
+- [docs/BENCHMARKS.md](docs/BENCHMARKS.md) / [docs/COMPARISON.md](docs/COMPARISON.md) — 性能数字与复现方式
+
+### 测试
+
+```
+cargo test --lib           # 61 项单元测试
+cargo test                 # 另含集成测试（native / pages / templates）
+```
+
+### License
+
+MIT OR Apache-2.0 © Beijing Academy ZiYi Zhang
+
+---
+
+## English
+
+### What is bettterrsui?
+
+`bettterrsui` is a **declarative UI runtime** built on top of `egui` / `eframe 0.38` + `wgpu`.
+
+- **UI** is described in XML (or a WPF-style **XAML subset**) — 41 built-in node types.
+- **Styles** are `<Styles>` sheets with selectors (`Button.primary`, `:hover`, `:focus`, `:disabled`), CSS-like inheritance and class matching.
+- **Behaviour** is action strings (`on_click="increment:count"`, `set:tab=0`, `theme:dark`, …). Rust callbacks are only needed for actions you invent yourself.
+- **Shipping**: no Chromium, no Node, no WebView. A release build is a single native executable; `bettterrsui bundle` compiles XML into the binary with `include_str!`.
+
+In one sentence: **egui's performance and zero-dependency footprint with a web-like declarative authoring experience.**
+
+### Why it feels good (and where the limits are)
+
+- **The same screen takes a fraction of hand-written egui code.** Our 500-line duel (same UI hand-coded with egui vs. driven by XML) runs at the same 60 fps; the XML version spends ~1.8× the per-frame CPU of the hand-written one (0.37 ms vs 0.21 ms) — 2.2% of the 16.7 ms budget. What you save is layout, binding, styling and animation boilerplate.
+- **Things egui does not ship that we add:**
+  - **Dynamic backgrounds**: gradient / bitmap / SVG / looping video (GIF · APNG · WebP · MP4-H.264) / custom painter / **live blurred desktop wallpaper**, switchable at runtime;
+  - **Desktop wallpaper blur**: reads the current Windows wallpaper, aligns it to the window in monitor coordinates, blurs it and paints it behind the UI; follows wallpaper changes within 1.5 s, no restart required;
+  - **Plugin seats**: `<Slot>` + `floating::place()` — plugins declaring the same anchor are arranged automatically and never overlap;
+  - **Per-page shape cache**: a heavy page (1800+ nodes) drops from 4.24 ms to 0.25 ms per frame of CPU for a few dozen KB of memory; invalidated automatically when the font atlas is rebuilt;
+  - **Auto contrast outline**: every text run gets a thin inverted outline, so it stays readable over any wallpaper or video — opt out with `contrast="off"`;
+  - **11 transition animations** (genie / swirl / unfold / fall / zoom / pop / slide …);
+  - **Responsive scaling**: the UI scales with the window around a design size; overflowing content goes into a scroll area instead of getting clipped off-screen;
+  - **Native system capabilities**: message boxes, confirm dialogs, file/folder/save pickers, notifications and clipboard — one action string each, all on background threads (non-blocking);
+  - **Built-in light/dark** (`theme="auto|light|dark"`) and translucent windows (Acrylic / Mica / Tabbed / Blur via Windows `SetWindowCompositionAttribute`).
+
+**Honest limits** (`0.1.0-nt` preview): XAML covers a documented subset only (`ControlTemplate` / Storyboard are rejected with a line number, not silently ignored); no absolute positioning (`Area`); no XML→Rust code generation (the tree is interpreted); pseudo-classes are limited to `:hover/:focus/:disabled`; there is no full CSS cascade — node attributes still win. See [docs/EGUI-VS-BETTERRSUI.md](docs/EGUI-VS-BETTERRSUI.md).
+
+### Quick start
+
+Requires **Rust 1.95+** (edition 2024).
+
+```bash
+git clone https://github.com/YuanShenNiuBi1314/bettterrsui.git
+cd bettterrsui
+cargo run -- run examples/gallery.xml      # all-widgets gallery
+cargo run -- run examples/showcase.xml     # grid + stylesheet + tabs + actions
+cargo run -- run examples/system.xml       # native dialogs / pickers / notifications / window events
+cargo run -- run examples/settings.xaml    # XAML page
+cargo run -- run examples/dock.xml         # 5-region dock
+cd showcase && cargo run --release         # the full showcase app
+```
+
+CLI:
+
+```bash
+bettterrsui check ui.xml                   # validate, with line-numbered errors/warnings
+bettterrsui run ui.xml                     # run (.xaml auto-detected)
+bettterrsui bundle ui.xml -o build/ops     # single-file portable crate
+```
+
+### Minimal app
+
+```rust,no_run
+use bettterrsui::AppBuilder;
+
+fn main() -> bettterrsui::Result<()> {
+    AppBuilder::from_xml(r#"
+        <Ui title="Counter" size="640x420" theme="dark">
+            <Card>
+                <Column spacing="16">
+                    <Text font_size="28" strong="true">Count: {{count}}</Text>
+                    <Button on_click="increment:count">Increment</Button>
+                    <Slider bind="volume" min="0" max="100" />
+                </Column>
+            </Card>
+        </Ui>
+    "#)?
+    .with_state("count", 0)
+    .with_state("volume", 50.0)
+    .launch()
+}
+```
+
+### Actions cheat sheet
+
+| Action | Effect |
+|---|---|
+| `set:key=value` / `toggle:key` / `increment:key` / `reset:key=0` | mutate state (supports `{{item.field}}` interpolation) |
+| `theme:toggle\|light\|dark\|auto` | switch light / dark / follow-system |
+| `contrast:auto\|strong\|off` | auto contrast outline for text |
+| `glass:on\|off\|toggle`, `backdrop:acrylic\|mica\|tabbed\|blur\|none` | glass panels / window material |
+| `bg:gradient:…\|image:…\|svg:…\|video:…\|custom:name\|desktop\|desktop:path\|none` | switch dynamic background |
+| `plugin:add\|remove\|toggle=name` | mount / unmount a plugin |
+| `dialog:info\|warn\|error=…`, `confirm:key=…`, `pick:file\|folder\|save=`, `notify=…`, `copy=…` | native OS features, non-blocking |
+| `pages:reload`, `theme:*`, `window.*` state | rescan dynamic pages / window facts (size, focus, maximize, scale) |
+
+### Dynamic background & desktop blur
+
+`<Ui background="…">` or `on_click="bg:…"`:
+
+| Value | Result |
+|---|---|
+| `gradient:#1b1f3a,#7166ff,135` | multi-stop linear gradient (theme tokens allowed) |
+| `image:bg.png` / `svg:bg.svg` / `video:loop.gif` (or MP4) | bitmap / vector / looping video; `background_blur="24"` blurs it |
+| `custom:stars` | your own painter closure (`egui::Painter` + time) |
+| `desktop` / `desktop:path` | **blurred version of the current system wallpaper**, aligned to the window in monitor coordinates; reloads automatically within 1.5 s |
+
+```rust,no_run
+let app = bettterrsui::AppBuilder::from_file("ui.xml")?
+    .with_background(bettterrsui::background::DesktopBackground::new(None).blur(24.0));
+```
+
+The blurred text on the wallpaper lines up pixel-for-pixel with the real desktop:
+
+![desktop blur on a test wallpaper](docs/images/desktop-bg-live.png)
+
+### Loading XAML
+
+```rust,no_run
+let app = bettterrsui::AppBuilder::from_xaml(r#"
+    <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Hi">
+        <StackPanel>
+            <TextBlock Text="Hello" FontSize="24" />
+            <Button Content="Click" />
+        </StackPanel>
+    </Window>"#)?;
+app.launch()
+```
+
+`Document::load` picks the dialect from the extension. Unsupported attributes are reported with line numbers during `check` and at startup — never silently dropped.
+
+### Dynamic pages, plugin seats, single-file builds
+
+- **Dynamic pages**: `pages_dir="pages"` + `<Pages bind="page" />` — every `<Page>` file in the folder is a page. Drop a file in while running, `pages:reload`, and the tab appears; pages share shell state and a broken page reports in place. Also pushable from Rust via `XmlPage::inline` / `PageRegistry`.
+- **Plugin seats**: `<Slot name="kpi" />` is filled from the runtime registry with `plugin:add/remove/toggle`; multiple floating plugins claiming one anchor are arranged automatically.
+- **Single-file build**:
+
+```bash
+bettterrsui bundle examples/showcase.xml -o build/ops --name ops-console
+cd build/ops && cargo build --release     # target/release/ops-console, XML compiled in
+```
+
+### The showcase app (`showcase/`)
+
+`showcase/` is the complexity-heavy acceptance app: 1360×720, 5 pages, 5 plugins (floating orb, dock, media card, FPS HUD, toast center), 11 transitions, dynamic backgrounds + desktop blur, shape cache (a 300-row `<For>` page with 1800+ nodes), responsive scaling, auto contrast and theme switching.
+
+```bash
+cd showcase && cargo run --release
+```
+
+Env vars: `SHOWCASE_PAGE=theme`, `SHOWCASE_BG=desktop`, `SHOWCASE_DIR=<dir>`.
+On the “主题与背景” page press **桌面背景虚化** to see the blurred live wallpaper. A prebuilt Windows binary is attached to GitHub Releases as `showcase-windows-x64.zip`.
+
+### Embedding / accessing wgpu
+
+- `on_setup(|cc| …)` runs once the native graphics context exists — grab the shared `adapter / device / queue` and register custom `egui_wgpu` callbacks. `bettterrsui::{egui, wgpu, eframe}` are re-exported.
+- `XmlRuntime::new(document, state, theme)` embeds into any existing `eframe::App`; call `runtime.show(ui)` inside `ui()`.
+
+### Documentation
+
+- [docs/XML.md](docs/XML.md) — authoritative node & attribute reference
+- [docs/XAML.md](docs/XAML.md) — XAML subset mapping and limits
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — modules and data flow
+- [docs/EGUI-VS-BETTERRSUI.md](docs/EGUI-VS-BETTERRSUI.md) — capability-by-capability comparison with egui
+- [docs/BENCHMARKS.md](docs/BENCHMARKS.md) / [docs/COMPARISON.md](docs/COMPARISON.md) — numbers and how to reproduce
+
+### Tests
+
+```
+cargo test --lib           # 61 unit tests
+cargo test                 # plus integration tests (native / pages / templates)
+```
+
+### License
+
+MIT OR Apache-2.0 © Beijing Academy ZiYi Zhang

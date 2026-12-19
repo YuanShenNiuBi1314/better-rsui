@@ -1,0 +1,71 @@
+<Ui title="bettterrsui · dock" size="1100x700" theme="dark" padding="0" spacing="12" initial="page=inbox,threads=8">
+  <Styles>
+    <Style selector="Text.hint" color="muted" font_size="12" />
+    <Style selector="Text.header" color="muted" font_size="11" strong="true" />
+    <Style selector="Button.ghost" variant="ghost" rounding="9" height="30" font_size="13" />
+    <Style selector="Card" rounding="14" padding="14" />
+    <Style selector="Card:hover" background="#7F84FF" />
+  </Styles>
+
+  <Dock spacing="10">
+    <Card dock="left" id="dock-nav" size="220" background="surface">
+      <Column spacing="8">
+        <Text size="18" strong="true">工作区</Text>
+        <Text class="header">NAVIGATION</Text>
+        <Button class="ghost" align="left" on_click="set:page=inbox">收件箱</Button>
+        <Button class="ghost" align="left" on_click="set:page=metrics">指标</Button>
+        <Button class="ghost" align="left" on_click="set:page=settings">设置</Button>
+        <Separator />
+        <Text class="hint">左栏可拖动改变宽度（resizable）</Text>
+      </Column>
+    </Card>
+
+    <Card dock="top" id="dock-toolbar" size="64" background="surface">
+      <Row height="40" spacing="10" align="center">
+        <Text size="18" strong="true">{{page}}</Text>
+        <Chip color="success">dock</Chip>
+        <Spacer />
+        <Button class="ghost" on_click="increment:threads">+ worker</Button>
+        <Button class="ghost" on_click="notify=Dock|右侧检查器可拖动">Notify</Button>
+      </Row>
+    </Card>
+
+    <Card dock="right" id="dock-inspector" size="260" background="surface">
+      <Column spacing="8">
+        <Text class="header">INSPECTOR</Text>
+        <Text class="hint">workers</Text>
+        <Slider bind="threads" min="1" max="32" show_value="true" />
+        <Progress bind="threads" max="32" />
+        <Separator />
+        <Text class="hint">右栏同样可拖拽调宽；中央自动填充剩余空间。</Text>
+      </Column>
+    </Card>
+
+    <Card dock="bottom" id="dock-status" size="44" background="surface">
+      <Row height="24" spacing="10" align="center">
+        <Text class="hint">status · ok</Text>
+        <Spacer />
+        <Text class="hint">{{threads}} workers · wgpu</Text>
+      </Row>
+    </Card>
+
+    <Column spacing="10">
+      <Grid columns="*,*,*" gap="10">
+        <Card fill="true"><Column spacing="6"><Text class="hint">requests</Text><Text size="24" strong="true">1 284</Text></Column></Card>
+        <Card fill="true"><Column spacing="6"><Text class="hint">latency</Text><Text size="24" strong="true">42 ms</Text></Column></Card>
+        <Card fill="true"><Column spacing="6"><Text class="hint">errors</Text><Text size="24" strong="true">3</Text></Column></Card>
+      </Grid>
+      <Card fill="true" context="increment:threads" context_label="+1 worker（XML 动作）">
+        <Column spacing="8">
+          <Text class="header">CENTER</Text>
+          <Text>中央面板吃掉剩余空间，四个边缘各自独立、可拖拽、互不遮挡。</Text>
+          <Text class="hint">WPF 的 DockPanel + GridSplitter，这里是一个 &lt;Dock&gt; 加四个 dock 属性。</Text>
+          <Row spacing="8">
+            <Button class="ghost" on_click="set:page=inbox">去收件箱</Button>
+            <Button class="ghost" on_click="reset:threads=8">重置 workers</Button>
+          </Row>
+        </Column>
+      </Card>
+    </Column>
+  </Dock>
+</Ui>
