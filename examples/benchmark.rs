@@ -1,6 +1,6 @@
 //! Repeatable XML parsing microbenchmark.
 
-use bettterrsui::Document;
+use better_rsui::Document;
 use std::fmt::Write as _;
 use std::hint::black_box;
 use std::time::Instant;

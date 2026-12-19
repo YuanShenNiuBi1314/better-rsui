@@ -27,7 +27,7 @@ The benchmark covers document parsing only. It does not measure shaping, tessell
 
 | Build | Size |
 | --- | --- |
-| Linux x86_64, `bettterrsui` CLI + runtime + wgpu + image decoder | 15.0 MB |
+| Linux x86_64, `better-rsui` CLI + runtime + wgpu + image decoder | 15.0 MB |
 | After `strip` (already stripped by the profile) | 15.0 MB |
 
 The bulk is `wgpu` + `naga` (runtime WGSL translation) and the default font set. A WPF self-contained deployment of a comparable app is typically 80–150 MB plus the .NET runtime, so the single-file property is a real advantage rather than a slogan. Disabling `default_fonts` or shipping fewer backends lowers this further.

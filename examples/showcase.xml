@@ -1,4 +1,4 @@
-<Ui title="bettterrsui · Operations" size="1320x660" theme="dark" padding="20"
+<Ui title="better-rsui · Operations" size="1320x660" theme="dark" padding="20"
     initial="clicks=0,tab=0,region=Beijing,alerts=3,enabled=true,note=operator,queue=68">
   <Styles>
     <!-- One rule per role: every button inherits it, so the look stays consistent. -->

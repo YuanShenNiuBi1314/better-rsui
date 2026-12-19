@@ -1,8 +1,8 @@
 //! Dynamic pages: discovery, switching and hot replacement.
 #![cfg(feature = "native")]
 
-use bettterrsui::egui;
-use bettterrsui::{Document, PageRegistry, PageView, State, Theme, XmlPage, XmlRuntime};
+use better_rsui::egui;
+use better_rsui::{Document, PageRegistry, PageView, State, Theme, XmlPage, XmlRuntime};
 use std::fs;
 
 fn write(dir: &std::path::Path, name: &str, body: &str) {

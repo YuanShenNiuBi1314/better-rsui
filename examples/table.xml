@@ -1,4 +1,4 @@
-<Ui title="bettterrsui · data templates" size="1040x700" theme="dark" padding="20" spacing="12"
+<Ui title="better-rsui · data templates" size="1040x700" theme="dark" padding="20" spacing="12"
     initial="picked=-">
   <Styles>
     <Style selector="Text.hint" color="muted" font_size="12" />
@@ -68,6 +68,6 @@
     <Text class="hint">picked</Text>
     <Chip color="muted">{{picked}}</Chip>
     <Spacer />
-    <Text class="hint">bettterrsui · 数据模板 / 跨行跨列 / 伪类 / 继承</Text>
+    <Text class="hint">better-rsui · 数据模板 / 跨行跨列 / 伪类 / 继承</Text>
   </Row>
 </Ui>

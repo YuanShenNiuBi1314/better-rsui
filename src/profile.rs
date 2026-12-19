@@ -1,4 +1,4 @@
-//! Opt-in per-phase frame profiler (`BETTERRSUI_PROFILE=1`).
+//! Opt-in per-phase frame profiler (`BETTER_RSUI_PROFILE=1`).
 //!
 //! When the variable is unset every hook is a single atomic load, so the
 //! hot path is unchanged. When set:
@@ -9,7 +9,7 @@
 //! * [`time`] brackets the coarse frame phases (theme sync, background paint,
 //!   document render, contrast outline pass, event dispatch).
 //!
-//! At the end of a `BETTERRSUI_PERF` run [`dump`] prints per-frame averages to
+//! At the end of a `BETTER_RSUI_PERF` run [`dump`] prints per-frame averages to
 //! stderr, sorted by total time, as `[brs-profile]` lines.
 
 use std::cell::RefCell;
@@ -24,7 +24,7 @@ static ON: OnceLock<bool> = OnceLock::new();
 pub fn enabled() -> bool {
     *ON.get_or_init(|| {
         matches!(
-            std::env::var("BETTERRSUI_PROFILE").as_deref(),
+            std::env::var("BETTER_RSUI_PROFILE").as_deref(),
             Ok("1" | "true" | "on" | "yes")
         )
     })

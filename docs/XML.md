@@ -271,7 +271,7 @@ Right-click menus attach to any node with `context`:
 <Custom widget="gauge" bind="load" />
 ```
 
-Rust side: implement `bettterrsui::Plugin`, then `AppBuilder::plugin(...)` or `XmlRuntime::register_plugin(...)`. `plugin:add=name`, `plugin:remove=name`, `plugin:toggle=name` work from any `on_click`, so the document can mount and unmount its own extensions at runtime.
+Rust side: implement `better_rsui::Plugin`, then `AppBuilder::plugin(...)` or `XmlRuntime::register_plugin(...)`. `plugin:add=name`, `plugin:remove=name`, `plugin:toggle=name` work from any `on_click`, so the document can mount and unmount its own extensions at runtime.
 
 ## Dynamic pages
 
@@ -310,7 +310,7 @@ down; the tab is marked `⚠`.
 Rust side:
 
 ```rust
-use bettterrsui::{AppBuilder, XmlPage};
+use better_rsui::{AppBuilder, XmlPage};
 
 AppBuilder::from_file("examples/pages.xml")?
     .page(XmlPage::inline("metrics", "Metrics", r#"<Page id="metrics"><Text>hi</Text></Page>"#))
@@ -331,8 +331,8 @@ family that `font_family="cjk"` can select. Nothing is embedded, so the crate st
 small and Chinese, Japanese and Korean text renders out of the box.
 
 - `<Ui font="/path/font.ttf">` pins a specific face; `font="system"` forces discovery.
-- `BETTERRSUI_FONT=/path/font.ttf` overrides both.
-- `bettterrsui::install_system_font(&ctx)` / `install_font_bytes(&ctx, "name", bytes)`
+- `BETTER_RSUI_FONT=/path/font.ttf` overrides both.
+- `better_rsui::install_system_font(&ctx)` / `install_font_bytes(&ctx, "name", bytes)`
   do the same for hand-built `egui` apps.
 
 ## Native system actions

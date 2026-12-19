@@ -1,7 +1,7 @@
-# bettterrsui · showcase
+# better-rsui · showcase
 
-**把 `bettterrsui` 的复杂度拉满的验收程序 —— 5 个页面、5 个插件、动态背景与桌面虚化、11 种转场、形状缓存。**
-**The complexity-heavy acceptance app for `bettterrsui` — 5 pages, 5 plugins, dynamic backgrounds & live desktop blur, 11 transitions, shape cache.**
+**把 `better-rsui` 的复杂度拉满的验收程序 —— 5 个页面、5 个插件、动态背景与桌面虚化、11 种转场、形状缓存。**
+**The complexity-heavy acceptance app for `better-rsui` — 5 pages, 5 plugins, dynamic backgrounds & live desktop blur, 11 transitions, shape cache.**
 
 ![showcase](../docs/images/desktop-bg-lake.png)
 
@@ -11,7 +11,7 @@
 cargo run --release
 ```
 
-需要仓库根目录的 `bettterrsui`（`path = ".."`）。`assets/`（`aurora.gif`、`bg.svg`、`dusk.png`）随源码提供，运行目录默认自动查找。
+需要仓库根目录的 `better-rsui`（`path = ".."`）。`assets/`（`aurora.gif`、`bg.svg`、`dusk.png`）随源码提供，运行目录默认自动查找。
 
 环境变量 / Environment:
 

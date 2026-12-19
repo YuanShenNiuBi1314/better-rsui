@@ -1,5 +1,5 @@
 //! Data-template demo: 1 000 rows rendered from a list value.
-use bettterrsui::{AppBuilder, Value};
+use better_rsui::{AppBuilder, Value};
 
 fn rows(count: usize) -> Value {
     let titles = [
@@ -34,7 +34,7 @@ fn rows(count: usize) -> Value {
     }))
 }
 
-fn main() -> bettterrsui::Result<()> {
+fn main() -> better_rsui::Result<()> {
     AppBuilder::from_file("examples/table.xml")?
         .with_state("rows", rows(1_000))
         .with_state("picked", "-")

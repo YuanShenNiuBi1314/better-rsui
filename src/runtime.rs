@@ -129,7 +129,7 @@ impl XmlRuntime {
                 Err(poisoned) => poisoned.into_inner(),
             };
             if let Err(error) = registry_guard.scan(base.join(dir)) {
-                eprintln!("bettterrsui: pages: {error}");
+                eprintln!("better-rsui: pages: {error}");
             }
         }
         // Root-node overrides apply to both palettes, so flipping dark/light
@@ -300,7 +300,7 @@ impl XmlRuntime {
             let label = self.background.label().to_owned();
             self.state.set("background", label);
         } else {
-            eprintln!("bettterrsui: background: cannot parse `{trimmed}`");
+            eprintln!("better-rsui: background: cannot parse `{trimmed}`");
         }
     }
 
@@ -505,7 +505,7 @@ impl XmlRuntime {
         if let Some(dir) = dir
             && let Err(error) = self.scan_pages(dir)
         {
-            eprintln!("bettterrsui: pages: {error}");
+            eprintln!("better-rsui: pages: {error}");
         }
         self.refresh_pages();
     }
@@ -744,7 +744,7 @@ impl XmlRuntime {
             Some(("scan", dir)) => {
                 let base = self.document.base_dir.clone().unwrap_or_default();
                 if let Err(error) = self.scan_pages(base.join(dir.trim())) {
-                    eprintln!("bettterrsui: pages: {error}");
+                    eprintln!("better-rsui: pages: {error}");
                 }
             }
             Some(("show", id)) => {
@@ -758,7 +758,7 @@ impl XmlRuntime {
     /// Runs one event through, in order: plugin actions, page actions, native
     /// system actions, declarative actions, the Rust callback.
     fn dispatch(&mut self, event: Event, context: &egui::Context) {
-        if std::env::var_os("BETTERRSUI_TRACE").is_some() {
+        if std::env::var_os("BETTER_RSUI_TRACE").is_some() {
             let kind = match event.kind {
                 crate::EventKind::Click => "click",
                 crate::EventKind::Changed { .. } => "changed",
@@ -962,7 +962,7 @@ impl AppBuilder {
         let title = document
             .root
             .attr("title")
-            .unwrap_or("bettterrsui")
+            .unwrap_or("better-rsui")
             .to_owned();
         let theme = Theme::named(document.root.attr("theme").unwrap_or("dark"));
         let (width, height) = parse_window_size(&document);
@@ -1146,7 +1146,7 @@ impl AppBuilder {
     /// Returns a launch error when the native window or GPU context cannot be created.
     pub fn launch(self) -> Result<()> {
         for warning in &self.document.warnings {
-            eprintln!("bettterrsui: {}: {warning}", self.document.source_name);
+            eprintln!("better-rsui: {}: {warning}", self.document.source_name);
         }
         let mut runtime = XmlRuntime::new(self.document, self.state, self.theme);
         if let Some(pages) = self.pages {
@@ -1245,7 +1245,7 @@ impl NativeApp {
                 );
                 if !ok {
                     eprintln!(
-                        "bettterrsui: backdrop `{}` is not available on this system",
+                        "better-rsui: backdrop `{}` is not available on this system",
                         backdrop.name()
                     );
                 }
@@ -1281,7 +1281,7 @@ impl NativeApp {
     }
 
     /// Registers a CJK-capable font once. `<Ui font="…">` names a file; without
-    /// it the best system font is picked, and `BETTERRSUI_FONT` wins over both.
+    /// it the best system font is picked, and `BETTER_RSUI_FONT` wins over both.
     fn install_fonts(&mut self, context: &egui::Context) {
         if self.fonts_ready {
             return;
@@ -1295,7 +1295,7 @@ impl NativeApp {
             return;
         }
         if let Some(path) = crate::fonts::install(context) {
-            eprintln!("bettterrsui: font {}", path.display());
+            eprintln!("better-rsui: font {}", path.display());
         }
     }
 }
@@ -1336,7 +1336,7 @@ impl eframe::App for NativeApp {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        if std::env::var("BETTERRSUI_GRID_DEBUG").is_ok() {
+        if std::env::var("BETTER_RSUI_GRID_DEBUG").is_ok() {
             eprintln!(
                 "app ui avail={:?} max={:?}",
                 ui.available_size(),
@@ -1354,11 +1354,11 @@ impl eframe::App for NativeApp {
                         .document
                         .root
                         .attr("tray_tooltip")
-                        .unwrap_or("bettterrsui")
+                        .unwrap_or("better-rsui")
                         .to_owned();
                     self.tray = crate::tray::Tray::install(&tooltip);
                     if self.tray.is_none() {
-                        eprintln!("bettterrsui: tray icon unavailable on this desktop");
+                        eprintln!("better-rsui: tray icon unavailable on this desktop");
                     }
                 }
             }
@@ -1393,7 +1393,7 @@ impl eframe::App for NativeApp {
         });
         let debug = self.runtime.document.root.bool_attr("debug", false);
         if let Some(error) = self.runtime.reload_error().map(str::to_owned) {
-            egui::Panel::bottom("bettterrsui_reload_error").show(ui, |ui| {
+            egui::Panel::bottom("better-rsui_reload_error").show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.colored_label(color32(self.runtime.theme().danger), "XML reload failed:");
                     ui.label(error);
@@ -1402,9 +1402,9 @@ impl eframe::App for NativeApp {
         }
         if debug {
             let stats = self.runtime.stats;
-            egui::Panel::bottom("bettterrsui_stats").show(ui, |ui| {
+            egui::Panel::bottom("better-rsui_stats").show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.colored_label(color32(self.runtime.theme().muted), "bettterrsui · wgpu");
+                    ui.colored_label(color32(self.runtime.theme().muted), "better-rsui · wgpu");
                     ui.separator();
                     ui.label(format!("{:.0} FPS", stats.fps));
                     ui.label(format!("{:.2} ms CPU", stats.cpu_frame_ms));

@@ -1,4 +1,4 @@
-<Ui title="bettterrsui · Flow layout" size="1180x760" theme="dark" padding="26" spacing="18">
+<Ui title="better-rsui · Flow layout" size="1180x760" theme="dark" padding="26" spacing="18">
   <Row spacing="18" align="top">
     <Column spacing="6" min_width="520">
       <Text font_size="30" strong="true">Flow layout, declared.</Text>

@@ -1,4 +1,4 @@
-<Ui title="bettterrsui · Gallery" size="1180x760" theme="dark" padding="20" spacing="12"
+<Ui title="better-rsui · Gallery" size="1180x760" theme="dark" padding="20" spacing="12"
     initial="tab=0,region=Beijing,volume=62,retries=3,name=operator,notes=,enabled=true,strict=false,choice=b,accent=#7175FF,saved=false,modal=false,rows=24">
   <Styles>
     <Style selector="Text.title" font_size="24" strong="true" />
@@ -18,7 +18,7 @@
       <MenuItem text="Show dialog" on_click="toggle:modal">Dialog</MenuItem>
     </Menu>
     <Menu label="Help">
-      <MenuItem text="About" on_click="dialog:info=About|bettterrsui 0.1.0">About</MenuItem>
+      <MenuItem text="About" on_click="dialog:info=About|better-rsui 0.1.0">About</MenuItem>
     </Menu>
   </MenuBar>
 
@@ -51,7 +51,7 @@
             <Radio bind="region" value="Beijing" text="Beijing" />
             <Radio bind="region" value="Shanghai" text="Shanghai" />
             <Text class="section">HYPERLINK</Text>
-            <Hyperlink href="dialog:info=Docs|docs.rs/bettterrsui" text="Open documentation" />
+            <Hyperlink href="dialog:info=Docs|docs.rs/better-rsui" text="Open documentation" />
           </Column>
         </Card>
 

@@ -29,7 +29,7 @@ pub mod page;
 /// Plugin registry: named seats and custom widgets.
 #[cfg(feature = "native")]
 pub mod plugin;
-/// Opt-in per-phase frame profiler (`BETTERRSUI_PROFILE=1`).
+/// Opt-in per-phase frame profiler (`BETTER_RSUI_PROFILE=1`).
 #[cfg(feature = "native")]
 pub mod profile;
 /// Native XML widget rendering.

@@ -1,4 +1,4 @@
-//! bettterrsui Showcase — a deliberately complex demo: five floating plugins
+//! better-rsui Showcase — a deliberately complex demo: five floating plugins
 //! that never overlap, animated/video backgrounds, glass surfaces, warped page
 //! transitions, live dark/light switching and an automatic contrast outline.
 //!
@@ -11,11 +11,11 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use bettterrsui::egui::{
+use better_rsui::egui::{
     self, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Sense, Stroke, Vec2,
 };
-use bettterrsui::plugin::{Plugin, RenderFn, WidgetContext};
-use bettterrsui::{
+use better_rsui::plugin::{Plugin, RenderFn, WidgetContext};
+use better_rsui::{
     AppBuilder, Color, Event, EventKind, State, Theme, Value, XmlPage, eframe,
 };
 use std::io::Write;
@@ -137,8 +137,8 @@ fn float_layer(
     add: impl FnOnce(&mut egui::Ui, Rect),
 ) {
     let bounds = ctx.content_rect();
-    let desired = bettterrsui::floating::anchor(bounds, anchor_name, size, margin);
-    let rect = bettterrsui::floating::place(ctx, id, bounds, size, desired, 10.0);
+    let desired = better_rsui::floating::anchor(bounds, anchor_name, size, margin);
+    let rect = better_rsui::floating::place(ctx, id, bounds, size, desired, 10.0);
     egui::Area::new(egui::Id::new(("showcase-area", id)))
         .order(egui::Order::Foreground)
         .fixed_pos(rect.min)
@@ -415,7 +415,7 @@ fn media_plugin(context: &mut WidgetContext<'_>) -> Option<Event> {
         painter.text(
             Pos2::new(art_rect.right() + 10.0, area.top() + 33.0),
             Align2::LEFT_CENTER,
-            format!("bettterrsui audio · {} of 3", track.rem_euclid(3) + 1),
+            format!("better-rsui audio · {} of 3", track.rem_euclid(3) + 1),
             FontId::proportional(10.5),
             col(theme.muted),
         );
@@ -564,7 +564,7 @@ fn toast_plugin(context: &mut WidgetContext<'_>) -> Option<Event> {
     let time = now(&ctx);
     let seq = context.state.number("toast.seq").unwrap_or(0.0);
     let last = context.state.text("toast.last").unwrap_or_default().to_owned();
-    let title = context.state.text("toast.title").unwrap_or_else(|| "bettterrsui".to_owned()).to_owned();
+    let title = context.state.text("toast.title").unwrap_or_else(|| "better-rsui".to_owned()).to_owned();
     let mut list: ToastList = ctx
         .data_mut(|data| data.get_temp(egui::Id::new("showcase-toasts")))
         .unwrap_or(ToastList {
@@ -742,7 +742,7 @@ impl Plugin for ToastPlugin {
 // a custom background renderer registered as `custom:stars`
 // ---------------------------------------------------------------------------
 
-fn stars_background() -> Box<dyn bettterrsui::background::Background> {
+fn stars_background() -> Box<dyn better_rsui::background::Background> {
     let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
     let mut stars = Vec::new();
     for _ in 0..140 {
@@ -755,7 +755,7 @@ fn stars_background() -> Box<dyn bettterrsui::background::Background> {
         stars.push((x, y, speed));
     }
     Box::new(
-        bettterrsui::background::custom(move |cx| {
+        better_rsui::background::custom(move |cx| {
             let t = cx.time as f32;
             let rect = cx.rect;
             cx.painter.rect_filled(rect, CornerRadius::ZERO, Color32::from_rgb(6, 8, 22));
@@ -800,7 +800,7 @@ fn resolve_dir() -> std::path::PathBuf {
     std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."))
 }
 
-fn main() -> bettterrsui::Result<()> {
+fn main() -> better_rsui::Result<()> {
     let log_path = std::env::var("SHOWCASE_LOG").unwrap_or_else(|_| "showcase-events.log".to_owned());
     let _ = std::fs::write(&log_path, String::new());
     if let Ok(mut guard) = LOG_PATH.lock() {
@@ -818,7 +818,7 @@ fn main() -> bettterrsui::Result<()> {
     state.set("media.track", 0.0);
     state.set("toast.seq", 0.0);
     state.set("toast.last", "");
-    state.set("toast.title", "bettterrsui");
+    state.set("toast.title", "better-rsui");
     state.set("clicks", 0.0);
     state.set("status", "就绪");
     state.set("tab", 0.0);
@@ -847,7 +847,7 @@ fn main() -> bettterrsui::Result<()> {
             .with_inner_size([1360.0, 720.0])
             .with_min_inner_size([900.0, 520.0])
             .with_position([30.0, 6.0])
-            .with_title("bettterrsui · Showcase"),
+            .with_title("better-rsui · Showcase"),
         ..Default::default()
     };
 
@@ -874,12 +874,12 @@ fn main() -> bettterrsui::Result<()> {
         match spec.trim() {
             "desktop" | "wallpaper" => {
                 builder = builder
-                    .with_background(bettterrsui::background::DesktopBackground::new(None));
+                    .with_background(better_rsui::background::DesktopBackground::new(None));
             }
             other if other.starts_with("desktop:") => {
                 let path = other.trim_start_matches("desktop:").trim();
                 builder = builder.with_background(
-                    bettterrsui::background::DesktopBackground::new(Some(path.into())),
+                    better_rsui::background::DesktopBackground::new(Some(path.into())),
                 );
             }
             other => log(&format!("[showcase] SHOWCASE_BG `{other}` ignored (use `desktop`)")),
@@ -936,7 +936,7 @@ fn main() -> bettterrsui::Result<()> {
                 state.set("media.track", next);
                 state.set("status", format!("下一首：{}", next as i64 % 3 + 1));
             } else if let Some(text) = action.strip_prefix("toast:") {
-                let (title, body) = text.split_once('|').unwrap_or(("bettterrsui", text));
+                let (title, body) = text.split_once('|').unwrap_or(("better-rsui", text));
                 push_toast(state, title.trim(), body.trim());
                 log(&format!("[showcase] t={} kind=toast text={}", epoch_ms(), text));
             } else if action == "heavy:load" {

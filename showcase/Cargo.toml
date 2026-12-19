@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-bettterrsui = { path = ".." }
+better-rsui = { path = ".." }
 image = { version = "0.25", default-features = false, features = ["gif", "png"] }
 
 [profile.release]

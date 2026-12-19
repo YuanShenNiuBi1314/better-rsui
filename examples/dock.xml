@@ -1,4 +1,4 @@
-<Ui title="bettterrsui · dock" size="1100x700" theme="dark" padding="0" spacing="12" initial="page=inbox,threads=8">
+<Ui title="better-rsui · dock" size="1100x700" theme="dark" padding="0" spacing="12" initial="page=inbox,threads=8">
   <Styles>
     <Style selector="Text.hint" color="muted" font_size="12" />
     <Style selector="Text.header" color="muted" font_size="11" strong="true" />

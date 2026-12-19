@@ -1,6 +1,6 @@
-# egui 与 bettterrsui：能力对比、覆盖清单与优化点
+# egui 与 better-rsui：能力对比、覆盖清单与优化点
 
-日期：2026-12-11　版本：`bettterrsui 0.1.0-nt`　对照：`egui / eframe 0.38.0`
+日期：2026-12-11　版本：`better-rsui 0.1.0-nt`　对照：`egui / eframe 0.38.0`
 
 这份文档只写代码里真实存在的东西。每个“有”都能在 `src/` 找到实现、在 `examples/` 找到示例；每个“没有”都单列，不混进已完成项。
 
@@ -90,7 +90,7 @@ AppBuilder::from_file("examples/plugins.xml")?.plugin(KpiPlugin).launch()
 
 ### 渲染与窗口
 
-| 能力 | egui 0.38 | bettterrsui 0.1.0-nt |
+| 能力 | egui 0.38 | better-rsui 0.1.0-nt |
 | --- | --- | --- |
 | GPU 后端 | wgpu / Glow 可选 | 强制 eframe 的 wgpu（Vulkan/Metal/DX12/GL） |
 | 自定义 WGSL 管线 | 支持 | 支持（`on_setup` 拿 `wgpu_render_state`），无声明式画布节点 |
@@ -104,7 +104,7 @@ AppBuilder::from_file("examples/plugins.xml")?.plugin(KpiPlugin).launch()
 
 ### 布局
 
-| 能力 | egui | bettterrsui |
+| 能力 | egui | better-rsui |
 | --- | --- | --- |
 | 纵/横栈 | `vertical`/`horizontal` | `Column` / `Row`（别名 `VStack`/`HStack`） |
 | 换行流式 | `horizontal_wrapped` | `Row wrap="true"`，按声明宽度分行 |
@@ -126,7 +126,7 @@ AppBuilder::from_file("examples/plugins.xml")?.plugin(KpiPlugin).launch()
 
 ### 样式
 
-| 能力 | egui | bettterrsui |
+| 能力 | egui | better-rsui |
 | --- | --- | --- |
 | 全局视觉 | `Style`/`Visuals` | 主题令牌（窗口/表面/卡片/文字/弱化/强调/悬停/边框/成功/警告/危险 + 间距/圆角/字号/动画） |
 | 选择器 | 无 | `<Style selector="Button.primary, #hero">`，支持 Tag/`.class`/`Tag.class`/`#id`/逗号列表 |
@@ -137,7 +137,7 @@ AppBuilder::from_file("examples/plugins.xml")?.plugin(KpiPlugin).launch()
 
 ### 状态与事件
 
-| 能力 | egui | bettterrsui |
+| 能力 | egui | better-rsui |
 | --- | --- | --- |
 | 双向绑定 | 手动读写 | `bind` + `{{ key }}` 插值 |
 | 首帧播种 | 代码里给 | `initial="a=1,b=false"`；绑定未声明时按键类型自动播种 |
@@ -150,7 +150,7 @@ AppBuilder::from_file("examples/plugins.xml")?.plugin(KpiPlugin).launch()
 
 ### 扩展与系统
 
-| 能力 | egui | bettterrsui |
+| 能力 | egui | better-rsui |
 | --- | --- | --- |
 | 自定义控件 | 实现 `Widget` | `<Custom widget="name">` + `Plugin::widgets()`，或实现 `Widget` 后包一层 |
 | 插件热插拔 | 无内置 | **有**（注册表 + `plugin:*` 动作） |
@@ -177,7 +177,7 @@ egui 默认字体无中日韩字形，中文界面必须自己塞字体。现在
 
 1. 首帧探测系统字体：Windows `msyh.ttc` / `simhei.ttf`，macOS `PingFang.ttc`，Linux `NotoSansCJK` / `WenQuanYi`。
 2. 注册为 `Proportional`、`Monospace` 的**回退**，再注册独立 `cjk` 家族，`<Text font_family="cjk">` 可显式选用。
-3. 不打包字体（crate 体积不变）；`<Ui font="…">` 或 `BETTERRSUI_FONT` 可指定字体文件。
+3. 不打包字体（crate 体积不变）；`<Ui font="…">` 或 `BETTER_RSUI_FONT` 可指定字体文件。
 
 截图里「即插即用」「每个页面文件都是一份独立 XML」即系统字体渲染结果。
 
@@ -230,7 +230,7 @@ egui 默认字体无中日韩字形，中文界面必须自己塞字体。现在
 
 ## 四、egui 核心控件逐项对照
 
-| egui API | bettterrsui | 状态 |
+| egui API | better-rsui | 状态 |
 | --- | --- | --- |
 | `Label` / `RichText` | `<Text font_size strong color wrap tooltip>` | 等价（子集） |
 | `Heading` | `<Text font_size="26" strong="true">` | 部分（无 `Heading` 节点，靠字号） |
@@ -342,12 +342,12 @@ egui 默认字体无中日韩字形，中文界面必须自己塞字体。现在
 复现：
 
 ```bash
-cargo run --bin bettterrsui -- check examples/gallery.xml
-cargo run --bin bettterrsui -- run examples/gallery.xml      # 全控件画廊
+cargo run --bin better-rsui -- check examples/gallery.xml
+cargo run --bin better-rsui -- run examples/gallery.xml      # 全控件画廊
 cargo run --example plugins                                   # 插件席位
-cargo run --bin bettterrsui -- run examples/system.xml        # 原生对话框/通知
-cargo run --bin bettterrsui -- run examples/pages.xml         # 动态页面（页签可点，丢文件即生效）
-cargo run --bin bettterrsui -- run examples/dock.xml          # Dock 五区（边缘可拖）
+cargo run --bin better-rsui -- run examples/system.xml        # 原生对话框/通知
+cargo run --bin better-rsui -- run examples/pages.xml         # 动态页面（页签可点，丢文件即生效）
+cargo run --bin better-rsui -- run examples/dock.xml          # Dock 五区（边缘可拖）
 cargo run --example table                                      # 1 000 行数据模板 + 跨行列
 cargo test --all-features
 ```

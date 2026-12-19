@@ -8,11 +8,11 @@
 
 #![allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 
-use bettterrsui::egui::{self, Color32, CornerRadius, FontId, Stroke, Vec2};
-use bettterrsui::plugin::{Plugin, RenderFn, WidgetContext};
-use bettterrsui::{State, Theme};
+use better_rsui::egui::{self, Color32, CornerRadius, FontId, Stroke, Vec2};
+use better_rsui::plugin::{Plugin, RenderFn, WidgetContext};
+use better_rsui::{State, Theme};
 
-fn color(color: bettterrsui::Color) -> Color32 {
+fn color(color: better_rsui::Color) -> Color32 {
     Color32::from_rgba_unmultiplied(color.0[0], color.0[1], color.0[2], color.0[3])
 }
 
@@ -34,11 +34,11 @@ fn card(ui: &mut egui::Ui, theme: &Theme, label: &str, value: &str, tone: Color3
         });
 }
 
-fn revenue(context: &mut WidgetContext<'_>) -> Option<bettterrsui::Event> {
+fn revenue(context: &mut WidgetContext<'_>) -> Option<better_rsui::Event> {
     let clicks = context
         .state
         .get("clicks")
-        .and_then(bettterrsui::Value::as_number)
+        .and_then(better_rsui::Value::as_number)
         .unwrap_or(0.0);
     card(
         context.ui,
@@ -50,7 +50,7 @@ fn revenue(context: &mut WidgetContext<'_>) -> Option<bettterrsui::Event> {
     None
 }
 
-fn latency(context: &mut WidgetContext<'_>) -> Option<bettterrsui::Event> {
+fn latency(context: &mut WidgetContext<'_>) -> Option<better_rsui::Event> {
     card(
         context.ui,
         context.theme,
@@ -61,11 +61,11 @@ fn latency(context: &mut WidgetContext<'_>) -> Option<bettterrsui::Event> {
     None
 }
 
-fn uptime(context: &mut WidgetContext<'_>) -> Option<bettterrsui::Event> {
+fn uptime(context: &mut WidgetContext<'_>) -> Option<better_rsui::Event> {
     let uptime = context
         .state
         .get("uptime")
-        .and_then(bettterrsui::Value::as_number)
+        .and_then(better_rsui::Value::as_number)
         .unwrap_or(99.2);
     card(
         context.ui,
@@ -77,11 +77,11 @@ fn uptime(context: &mut WidgetContext<'_>) -> Option<bettterrsui::Event> {
     None
 }
 
-fn rail(context: &mut WidgetContext<'_>) -> Option<bettterrsui::Event> {
+fn rail(context: &mut WidgetContext<'_>) -> Option<better_rsui::Event> {
     let clicks = context
         .state
         .get("clicks")
-        .and_then(bettterrsui::Value::as_number)
+        .and_then(better_rsui::Value::as_number)
         .unwrap_or(0.0);
     context.ui.label(
         egui::RichText::new(format!("kpi plugin · pinged {clicks:.0} times"))
@@ -96,11 +96,11 @@ fn rail(context: &mut WidgetContext<'_>) -> Option<bettterrsui::Event> {
     None
 }
 
-fn gauge(context: &mut WidgetContext<'_>) -> Option<bettterrsui::Event> {
+fn gauge(context: &mut WidgetContext<'_>) -> Option<better_rsui::Event> {
     let load = context
         .state
         .get("load")
-        .and_then(bettterrsui::Value::as_number)
+        .and_then(better_rsui::Value::as_number)
         .unwrap_or(0.0)
         .clamp(0.0, 100.0) as f32;
     let height = context
@@ -168,14 +168,14 @@ impl Plugin for KpiPlugin {
     }
 }
 
-fn main() -> bettterrsui::Result<()> {
+fn main() -> better_rsui::Result<()> {
     let mut state = State::new();
     state.set("clicks", 0.0);
     state.set("load", 64.0);
     state.set("uptime", 99.2);
 
-    bettterrsui::AppBuilder::from_file("examples/plugins.xml")?
-        .with_title("bettterrsui · Plugin seats")
+    better_rsui::AppBuilder::from_file("examples/plugins.xml")?
+        .with_title("better-rsui · Plugin seats")
         .with_initial_state(state)
         .plugin(KpiPlugin)
         .on_event(|_state, event| {

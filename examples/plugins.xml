@@ -1,4 +1,4 @@
-<Ui title="bettterrsui · Plugin seats" size="1020x660" theme="dark" padding="24" spacing="14"
+<Ui title="better-rsui · Plugin seats" size="1020x660" theme="dark" padding="24" spacing="14"
     initial="clicks=0,load=64,uptime=99.2">
   <Styles>
     <Style selector="Text.title" font_size="26" strong="true" />

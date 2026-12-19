@@ -33,7 +33,7 @@ pub const FAMILY: &str = "cjk";
 /// Returns the first readable system CJK font, if any.
 #[must_use]
 pub fn system_font() -> Option<(PathBuf, Vec<u8>)> {
-    if let Ok(path) = std::env::var("BETTERRSUI_FONT") {
+    if let Ok(path) = std::env::var("BETTER_RSUI_FONT") {
         let path = PathBuf::from(path);
         if let Ok(bytes) = std::fs::read(&path) {
             return Some((path, bytes));

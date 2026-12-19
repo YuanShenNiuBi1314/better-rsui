@@ -1,4 +1,4 @@
-<Ui title="bettterrsui · Native system" size="920x660" theme="dark" padding="24" spacing="14"
+<Ui title="better-rsui · Native system" size="920x660" theme="dark" padding="24" spacing="14"
     initial="path=not picked,folder=not picked,saved=not saved,confirm=pending">
   <Styles>
     <Style selector="Text.title" font_size="26" strong="true" />
@@ -11,7 +11,7 @@
     <Text class="title">Native system</Text>
     <Chip color="muted">rfd + notify-rust</Chip>
     <Spacer />
-    <Button class="ghost" on_click="notify=Bettterrsui|System channel is live">Notify</Button>
+    <Button class="ghost" on_click="notify=Better-rsui|System channel is live">Notify</Button>
   </Row>
 
   <Text class="muted">Every button below is pure XML. The action string is parsed into a native request — no Rust glue per dialog.</Text>

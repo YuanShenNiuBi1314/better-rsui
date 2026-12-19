@@ -1,10 +1,10 @@
 //! Minimal inline XML application.
 
-use bettterrsui::AppBuilder;
+use better_rsui::AppBuilder;
 
-fn main() -> bettterrsui::Result<()> {
+fn main() -> better_rsui::Result<()> {
     AppBuilder::from_xml(
-        r#"<Ui title="Hello bettterrsui" size="520x320" padding="28">
+        r#"<Ui title="Hello better-rsui" size="520x320" padding="28">
             <Card>
                 <Column spacing="16">
                     <Text font_size="26" strong="true">Hello, {{name}}!</Text>

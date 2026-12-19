@@ -1,4 +1,4 @@
-<Ui title="bettterrsui · Clickable" size="900x620" theme="dark" padding="24" spacing="16" initial="clicks=0,enabled=false,volume=72,name=Builder,status=ready">
+<Ui title="better-rsui · Clickable" size="900x620" theme="dark" padding="24" spacing="16" initial="clicks=0,enabled=false,volume=72,name=Builder,status=ready">
   <Row spacing="16" align="top">
     <Column spacing="6" min_width="470">
       <Text font_size="28" strong="true">Click everything.</Text>

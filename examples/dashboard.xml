@@ -1,8 +1,8 @@
-<Ui title="bettterrsui · Native UI" size="1180x780" theme="dark" padding="22" spacing="16" debug="true">
+<Ui title="better-rsui · Native UI" size="1180x780" theme="dark" padding="22" spacing="16" debug="true">
   <Row spacing="20" align="top">
     <Card width="210" padding="18" rounding="16">
       <Column spacing="14">
-        <Text font_size="25" strong="true" color="accent">bettterrsui</Text>
+        <Text font_size="25" strong="true" color="accent">better-rsui</Text>
         <Text font_size="12" color="muted">NATIVE WGPU WORKSPACE</Text>
         <Spacer height="12" />
         <Button variant="secondary" width="174" on_click="simulate">Overview</Button>

@@ -1,8 +1,8 @@
 //! Data templates, dock layout, spans, pseudo states and style inheritance.
 #![cfg(feature = "native")]
 
-use bettterrsui::egui;
-use bettterrsui::{Document, State, Theme, Value, XmlRuntime};
+use better_rsui::egui;
+use better_rsui::{Document, State, Theme, Value, XmlRuntime};
 
 fn window(width: f32, height: f32) -> egui::RawInput {
     egui::RawInput {
@@ -201,7 +201,7 @@ fn context_menu_actions_reach_the_runtime() {
     let document = Document::parse("<Ui><Card><Text>hi</Text></Card></Ui>").unwrap();
     let mut runtime = XmlRuntime::new(document, State::new().with("threads", 8.0), Theme::dark());
     let context = egui::Context::default();
-    bettterrsui::renderer::push_pending_action(&context, "increment:threads");
+    better_rsui::renderer::push_pending_action(&context, "increment:threads");
     let mut output = context.run_ui(window(600.0, 400.0), |ui| runtime.show(ui));
     output.textures_delta.clear();
     output.drop_without_applying_deltas();

@@ -1,6 +1,6 @@
 //! The same screen, hand-written with plain egui.
 //!
-//! Run it next to `bettterrsui run examples/flow.xml` to compare how much
+//! Run it next to `better-rsui run examples/flow.xml` to compare how much
 //! imperative layout and styling code the declarative version replaces.
 //!
 //! ```text
@@ -14,7 +14,7 @@
     clippy::cast_sign_loss
 )]
 
-use bettterrsui::{eframe, egui};
+use better_rsui::{eframe, egui};
 
 const CARDS: [(&str, &str, &str, f32); 6] = [
     ("LAYOUT", "Flow", "No absolute coordinates anywhere.", 100.0),

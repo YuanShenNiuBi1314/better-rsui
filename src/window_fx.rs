@@ -100,7 +100,7 @@ fn apply_blur<W: raw_window_handle::HasWindowHandle>(
     {
         match window_vibrancy::apply_blur(window, Some(tint)) {
             Ok(()) => return true,
-            Err(error) => eprintln!("bettterrsui: blur backdrop failed: {error}"),
+            Err(error) => eprintln!("better-rsui: blur backdrop failed: {error}"),
         }
     }
     #[cfg(target_os = "macos")]
@@ -113,7 +113,7 @@ fn apply_blur<W: raw_window_handle::HasWindowHandle>(
             None,
         ) {
             Ok(()) => return true,
-            Err(error) => eprintln!("bettterrsui: vibrancy failed: {error}"),
+            Err(error) => eprintln!("better-rsui: vibrancy failed: {error}"),
         }
     }
     let _ = (window, tint);
@@ -129,12 +129,12 @@ fn apply_acrylic<W: raw_window_handle::HasWindowHandle>(
     {
         match window_vibrancy::apply_acrylic(window, Some(tint)) {
             Ok(()) => return true,
-            Err(error) => eprintln!("bettterrsui: acrylic backdrop failed: {error}"),
+            Err(error) => eprintln!("better-rsui: acrylic backdrop failed: {error}"),
         }
         // Acrylic needs Windows 10 1803+; fall back to plain blur.
         match window_vibrancy::apply_blur(window, Some(tint)) {
             Ok(()) => return true,
-            Err(error) => eprintln!("bettterrsui: blur fallback failed: {error}"),
+            Err(error) => eprintln!("better-rsui: blur fallback failed: {error}"),
         }
     }
     #[cfg(target_os = "macos")]
@@ -147,7 +147,7 @@ fn apply_acrylic<W: raw_window_handle::HasWindowHandle>(
             None,
         ) {
             Ok(()) => return true,
-            Err(error) => eprintln!("bettterrsui: vibrancy failed: {error}"),
+            Err(error) => eprintln!("better-rsui: vibrancy failed: {error}"),
         }
     }
     let _ = (window, tint);
@@ -161,7 +161,7 @@ fn apply_mica<W: raw_window_handle::HasWindowHandle>(window: &W) -> bool {
         let dark = Some(true);
         match window_vibrancy::apply_mica(window, dark) {
             Ok(()) => return true,
-            Err(error) => eprintln!("bettterrsui: mica backdrop failed: {error}"),
+            Err(error) => eprintln!("better-rsui: mica backdrop failed: {error}"),
         }
     }
     let _ = window;
@@ -175,7 +175,7 @@ fn apply_tabbed<W: raw_window_handle::HasWindowHandle>(window: &W) -> bool {
         let dark = Some(true);
         match window_vibrancy::apply_tabbed(window, dark) {
             Ok(()) => return true,
-            Err(error) => eprintln!("bettterrsui: tabbed backdrop failed: {error}"),
+            Err(error) => eprintln!("better-rsui: tabbed backdrop failed: {error}"),
         }
     }
     let _ = window;

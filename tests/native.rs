@@ -1,7 +1,7 @@
 //! Headless rendering and hot-reload integration tests.
 #![cfg(feature = "native")]
 
-use bettterrsui::{Document, State, Theme, XmlRuntime};
+use better_rsui::{Document, State, Theme, XmlRuntime};
 
 #[test]
 fn renders_without_a_window() {
@@ -19,8 +19,8 @@ fn renders_without_a_window() {
         .with("volume", 50.0)
         .with("progress", 75.0);
     let mut runtime = XmlRuntime::new(document, state, Theme::dark());
-    let context = bettterrsui::egui::Context::default();
-    let output = context.run_ui(bettterrsui::egui::RawInput::default(), |ui| {
+    let context = better_rsui::egui::Context::default();
+    let output = context.run_ui(better_rsui::egui::RawInput::default(), |ui| {
         runtime.show(ui);
     });
     assert_ne!(output.shapes.len(), 0);
@@ -40,13 +40,13 @@ fn rows_use_content_height_instead_of_remaining_height() {
     )
     .unwrap();
     let mut runtime = XmlRuntime::new(document, State::new(), Theme::dark());
-    let context = bettterrsui::egui::Context::default();
+    let context = better_rsui::egui::Context::default();
     let mut used_height = 0.0;
     let output = context.run_ui(
-        bettterrsui::egui::RawInput {
-            screen_rect: Some(bettterrsui::egui::Rect::from_min_size(
-                bettterrsui::egui::Pos2::ZERO,
-                bettterrsui::egui::vec2(600.0, 500.0),
+        better_rsui::egui::RawInput {
+            screen_rect: Some(better_rsui::egui::Rect::from_min_size(
+                better_rsui::egui::Pos2::ZERO,
+                better_rsui::egui::vec2(600.0, 500.0),
             )),
             ..Default::default()
         },
@@ -69,13 +69,13 @@ fn card_width_includes_padding_and_border() {
     )
     .unwrap();
     let mut runtime = XmlRuntime::new(document, State::new(), Theme::dark());
-    let context = bettterrsui::egui::Context::default();
+    let context = better_rsui::egui::Context::default();
     let mut used_width = 0.0;
     let output = context.run_ui(
-        bettterrsui::egui::RawInput {
-            screen_rect: Some(bettterrsui::egui::Rect::from_min_size(
-                bettterrsui::egui::Pos2::ZERO,
-                bettterrsui::egui::vec2(600.0, 500.0),
+        better_rsui::egui::RawInput {
+            screen_rect: Some(better_rsui::egui::Rect::from_min_size(
+                better_rsui::egui::Pos2::ZERO,
+                better_rsui::egui::vec2(600.0, 500.0),
             )),
             ..Default::default()
         },
@@ -107,13 +107,13 @@ fn wrapped_rows_reflow_without_overflow() {
 
     let measure = |width: f32| {
         let mut runtime = XmlRuntime::new(document.clone(), State::new(), Theme::dark());
-        let context = bettterrsui::egui::Context::default();
-        let mut size = bettterrsui::egui::Vec2::ZERO;
+        let context = better_rsui::egui::Context::default();
+        let mut size = better_rsui::egui::Vec2::ZERO;
         let output = context.run_ui(
-            bettterrsui::egui::RawInput {
-                screen_rect: Some(bettterrsui::egui::Rect::from_min_size(
-                    bettterrsui::egui::Pos2::ZERO,
-                    bettterrsui::egui::vec2(width, 900.0),
+            better_rsui::egui::RawInput {
+                screen_rect: Some(better_rsui::egui::Rect::from_min_size(
+                    better_rsui::egui::Pos2::ZERO,
+                    better_rsui::egui::vec2(width, 900.0),
                 )),
                 ..Default::default()
             },
@@ -183,12 +183,12 @@ fn grid_tracks_never_let_columns_overlap() {
     )
     .unwrap();
     let mut runtime = XmlRuntime::new(document, State::new(), Theme::dark());
-    let context = bettterrsui::egui::Context::default();
+    let context = better_rsui::egui::Context::default();
     let mut output = context.run_ui(
-        bettterrsui::egui::RawInput {
-            screen_rect: Some(bettterrsui::egui::Rect::from_min_size(
-                bettterrsui::egui::Pos2::ZERO,
-                bettterrsui::egui::vec2(946.0, 600.0),
+        better_rsui::egui::RawInput {
+            screen_rect: Some(better_rsui::egui::Rect::from_min_size(
+                better_rsui::egui::Pos2::ZERO,
+                better_rsui::egui::vec2(946.0, 600.0),
             )),
             ..Default::default()
         },
@@ -203,7 +203,7 @@ fn grid_tracks_never_let_columns_overlap() {
     output.textures_delta.clear();
     output.drop_without_applying_deltas();
     for clipped in &shapes {
-        if let bettterrsui::egui::epaint::Shape::Vec(shapes) = &clipped.shape {
+        if let better_rsui::egui::epaint::Shape::Vec(shapes) = &clipped.shape {
             for shape in shapes {
                 let rect = shape.visual_bounding_rect();
                 assert!(rect.right() <= 946.5, "shape escaped the window: {rect:?}");
@@ -229,8 +229,8 @@ fn stylesheet_rules_reach_the_runtime() {
     assert_eq!(document.root.children[0].attr("height"), Some("52"));
     assert_eq!(document.root.children[1].attr("color"), Some("muted"));
     let mut runtime = XmlRuntime::new(document, State::new(), Theme::dark());
-    let context = bettterrsui::egui::Context::default();
-    let output = context.run_ui(bettterrsui::egui::RawInput::default(), |ui| {
+    let context = better_rsui::egui::Context::default();
+    let output = context.run_ui(better_rsui::egui::RawInput::default(), |ui| {
         runtime.show(ui);
     });
     assert_ne!(output.shapes.len(), 0);
@@ -262,8 +262,8 @@ fn xaml_files_load_through_the_same_entry_point() {
     assert_eq!(document.base_dir.as_deref(), Some(directory.path()));
     let mut runtime = XmlRuntime::new(document, State::new(), Theme::dark());
     assert_eq!(runtime.state().text("name").as_deref(), Some(""));
-    let context = bettterrsui::egui::Context::default();
-    let output = context.run_ui(bettterrsui::egui::RawInput::default(), |ui| {
+    let context = better_rsui::egui::Context::default();
+    let output = context.run_ui(better_rsui::egui::RawInput::default(), |ui| {
         runtime.show(ui);
     });
     assert_ne!(output.shapes.len(), 0);
@@ -272,8 +272,8 @@ fn xaml_files_load_through_the_same_entry_point() {
 
 #[test]
 fn plugins_fill_seats_and_survive_unmounting() {
-    use bettterrsui::Event;
-    use bettterrsui::plugin::{Plugin, RenderFn, WidgetContext};
+    use better_rsui::Event;
+    use better_rsui::plugin::{Plugin, RenderFn, WidgetContext};
 
     struct Seats;
 
@@ -307,8 +307,8 @@ fn plugins_fill_seats_and_survive_unmounting() {
     let mut runtime = XmlRuntime::new(document, State::new(), Theme::dark());
     runtime.register_plugin(Seats);
 
-    let context = bettterrsui::egui::Context::default();
-    let output = context.run_ui(bettterrsui::egui::RawInput::default(), |ui| {
+    let context = better_rsui::egui::Context::default();
+    let output = context.run_ui(better_rsui::egui::RawInput::default(), |ui| {
         runtime.show(ui);
     });
     assert_ne!(output.shapes.len(), 0);
@@ -320,7 +320,7 @@ fn plugins_fill_seats_and_survive_unmounting() {
 
     assert!(runtime.hide_plugin("seats"));
     assert!(runtime.registry().read().unwrap().is_empty());
-    let output = context.run_ui(bettterrsui::egui::RawInput::default(), |ui| {
+    let output = context.run_ui(better_rsui::egui::RawInput::default(), |ui| {
         runtime.show(ui);
     });
     assert!(!output.shapes.is_empty(), "fallback text should render");
@@ -329,8 +329,8 @@ fn plugins_fill_seats_and_survive_unmounting() {
 
 #[test]
 fn plugin_actions_mount_and_unmount_by_name() {
-    use bettterrsui::Event;
-    use bettterrsui::plugin::{Plugin, RenderFn, WidgetContext};
+    use better_rsui::Event;
+    use better_rsui::plugin::{Plugin, RenderFn, WidgetContext};
 
     struct Seats;
 
@@ -367,15 +367,15 @@ fn plugin_actions_mount_and_unmount_by_name() {
 
 #[test]
 fn system_actions_parse_without_opening_a_window() {
-    let request = bettterrsui::system::parse("pick:file=path=*.png").unwrap();
+    let request = better_rsui::system::parse("pick:file=path=*.png").unwrap();
     assert!(matches!(
         request,
-        bettterrsui::Request::PickFile { ref key, ref filter }
+        better_rsui::Request::PickFile { ref key, ref filter }
             if key == "path" && filter.as_deref() == Some("*.png")
     ));
     assert!(matches!(
-        bettterrsui::system::parse("notify=Build|done"),
-        Some(bettterrsui::Request::Notify { .. })
+        better_rsui::system::parse("notify=Build|done"),
+        Some(better_rsui::Request::Notify { .. })
     ));
-    assert!(bettterrsui::system::parse("increment:clicks").is_none());
+    assert!(better_rsui::system::parse("increment:clicks").is_none());
 }

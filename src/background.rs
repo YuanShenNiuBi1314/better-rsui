@@ -377,7 +377,7 @@ impl Background for ImageBackground {
                 self.state.intrinsic = egui::vec2(width as f32, height as f32);
                 self.state.handle = Some(handle);
             } else {
-                eprintln!("bettterrsui: background image {:?} failed to load", self.path);
+                eprintln!("better-rsui: background image {:?} failed to load", self.path);
             }
         }
         if let Some(handle) = &self.state.handle {
@@ -521,14 +521,14 @@ impl DesktopBackground {
             return;
         };
         let Some((rgba, width, height)) = decode_image(&bytes, self.blur) else {
-            eprintln!("bettterrsui: desktop wallpaper {:?} failed to decode", path);
+            eprintln!("better-rsui: desktop wallpaper {:?} failed to decode", path);
             return;
         };
         let image = ColorImageFromRgba::make(&rgba, width, height);
         if std::env::var_os("BRS_DEBUG_BG").is_some() {
             let head: Vec<u8> = rgba.iter().take(12).copied().collect();
             eprintln!(
-                "bettterrsui: desktop wallpaper {:?} {}x{} blur={} head={head:?}",
+                "better-rsui: desktop wallpaper {:?} {}x{} blur={} head={head:?}",
                 self.state.source.as_deref().unwrap_or(&path),
                 width,
                 height,
@@ -536,7 +536,7 @@ impl DesktopBackground {
             );
         }
         let handle = ctx.load_texture(
-            "bettterrsui-desktop",
+            "better-rsui-desktop",
             image,
             egui::TextureOptions::LINEAR,
         );
@@ -795,12 +795,12 @@ impl Background for SvgBackground {
                         self.state.handle = Some(handle);
                     } else {
                         self.state.failed = true;
-                        eprintln!("bettterrsui: svg background {:?} failed to render", self.path);
+                        eprintln!("better-rsui: svg background {:?} failed to render", self.path);
                     }
                 }
                 Err(error) => {
                     self.state.failed = true;
-                    eprintln!("bettterrsui: svg background {:?}: {error}", self.path);
+                    eprintln!("better-rsui: svg background {:?}: {error}", self.path);
                 }
             }
         }
@@ -938,7 +938,7 @@ impl VideoBackground {
                 match Mp4Stream::open(&self.path) {
                     Ok(stream) => self.state = VideoState::Stream(stream),
                     Err(error) => {
-                        eprintln!("bettterrsui: video {:?}: {error}", self.path);
+                        eprintln!("better-rsui: video {:?}: {error}", self.path);
                         self.state = VideoState::Failed;
                     }
                 }
@@ -947,7 +947,7 @@ impl VideoBackground {
             #[cfg(not(feature = "video"))]
             {
                 eprintln!(
-                    "bettterrsui: {:?} needs the `video` feature (MP4/H.264 decode)",
+                    "better-rsui: {:?} needs the `video` feature (MP4/H.264 decode)",
                     self.path
                 );
                 self.state = VideoState::Failed;
@@ -976,7 +976,7 @@ impl VideoBackground {
                 };
             }
             None => {
-                eprintln!("bettterrsui: video {:?} could not be decoded", self.path);
+                eprintln!("better-rsui: video {:?} could not be decoded", self.path);
                 self.state = VideoState::Failed;
             }
         }
@@ -1329,7 +1329,7 @@ pub struct FnBackground {
 /// Wraps a closure as a [`Background`]. This is the one-liner API:
 ///
 /// ```no_run
-/// use bettterrsui::background::{self, FnBackground};
+/// use better_rsui::background::{self, FnBackground};
 /// let bg = background::custom(|cx| {
 ///     let t = cx.time as f32;
 ///     let color = egui::Color32::from_rgb((60.0 + 40.0 * t.sin()) as u8, 30, 90, 255);
@@ -1775,7 +1775,7 @@ impl BackgroundManager {
         match build(&spec, options, theme) {
             Ok(background) => self.current = Some(background),
             Err(error) => {
-                eprintln!("bettterrsui: background: {error}");
+                eprintln!("better-rsui: background: {error}");
                 self.last_error = Some(error);
             }
         }
@@ -2043,7 +2043,7 @@ impl Mp4Stream {
                             Some(handle) => handle.set(image, egui::TextureOptions::LINEAR),
                             None => {
                                 self.texture = Some(ctx.load_texture(
-                                    "bettterrsui:video",
+                                    "better-rsui:video",
                                     image,
                                     egui::TextureOptions::LINEAR,
                                 ));
@@ -2059,7 +2059,7 @@ impl Mp4Stream {
                 }
                 Ok(None) => {}
                 Err(error) => {
-                    eprintln!("bettterrsui: mp4 decode: {error}");
+                    eprintln!("better-rsui: mp4 decode: {error}");
                     self.restart();
                     break;
                 }

@@ -188,7 +188,7 @@ impl Renderer {
 
     /// Draws one XML node and its descendants.
     ///
-    /// When `BETTERRSUI_INSPECT` is set the node is drawn inside a scope so its
+    /// When `BETTER_RSUI_INSPECT` is set the node is drawn inside a scope so its
     /// resolved rectangle can be reported, which is what an external UI driver
     /// needs in order to click real coordinates instead of guessing them.
     pub fn render_node(&self, ui: &mut egui::Ui, node: &Node, state: &mut State) -> RenderOutput {
@@ -1661,7 +1661,7 @@ impl Renderer {
         {
             return;
         }
-        let title = state.interpolate(node.attr("title").unwrap_or("bettterrsui"));
+        let title = state.interpolate(node.attr("title").unwrap_or("better-rsui"));
         let width = number(node, "width", 480.0);
         let height = number(node, "height", 320.0);
         let id = egui::ViewportId::from_hash_of(node.attr("id").unwrap_or("viewport"));
@@ -2659,19 +2659,19 @@ fn parse_tracks(spec: &str) -> Vec<Track> {
     tracks
 }
 
-/// `BETTERRSUI_GRID_DEBUG`, resolved once.
+/// `BETTER_RSUI_GRID_DEBUG`, resolved once.
 ///
 /// This used to be a `std::env::var` call *inside every node*, which costs an
 /// allocation and an environment lock per widget per frame. Reading it once at
 /// startup removes that from the hot path entirely.
 fn row_debug() -> bool {
     static FLAG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *FLAG.get_or_init(|| std::env::var("BETTERRSUI_ROW_DEBUG").is_ok())
+    *FLAG.get_or_init(|| std::env::var("BETTER_RSUI_ROW_DEBUG").is_ok())
 }
 
 fn grid_debug() -> bool {
     static FLAG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *FLAG.get_or_init(|| std::env::var_os("BETTERRSUI_GRID_DEBUG").is_some())
+    *FLAG.get_or_init(|| std::env::var_os("BETTER_RSUI_GRID_DEBUG").is_some())
 }
 
 /// Resolves column widths.
@@ -2683,7 +2683,7 @@ fn grid_debug() -> bool {
 /// Context-menu actions are stashed in memory because egui keeps the menu
 /// closure alive across frames, so it cannot borrow the render output.
 fn pending_action_key() -> egui::Id {
-    egui::Id::unique("bettterrsui.pending-context-action")
+    egui::Id::unique("better-rsui.pending-context-action")
 }
 
 /// Queues an action triggered from a context menu.

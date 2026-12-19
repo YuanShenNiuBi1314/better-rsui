@@ -1,9 +1,9 @@
-<Ui title="bettterrsui · Showcase" width="1360" height="720" theme="auto"
+<Ui title="better-rsui · Showcase" width="1360" height="720" theme="auto"
     contrast="auto" backdrop="acrylic" glass="true" glass_alpha="186"
     background="gradient:window,surface,accent,135"
     radius="14" spacing="12" font_size="14" animation_ms="180" cache_mb="64" padding="12"
     responsive="true" design_width="1360" design_height="720" min_zoom="0.6" max_zoom="1.8"
-    initial="tab=0,seg=0,clicks=0,status=就绪,media.playing=true,media.track=0,toast.seq=0,toast.last=,toast.title=bettterrsui,load=48,query=,rows=0,nodes=0,volume=64,notify-ok=false,picked=—">
+    initial="tab=0,seg=0,clicks=0,status=就绪,media.playing=true,media.track=0,toast.seq=0,toast.last=,toast.title=better-rsui,load=48,query=,rows=0,nodes=0,volume=64,notify-ok=false,picked=—">
 
   <Styles>
     <Style selector="Text.tag" font_size="11" color="muted" />
@@ -18,7 +18,7 @@
     <!-- top bar: brand and live runtime chips on the left, right side is reserved for the HUD plugin -->
     <Row align="center" spacing="8" height="38">
       <Text strong="true" font_size="17" color="accent">●</Text>
-      <Text strong="true" font_size="16">bettterrsui</Text>
+      <Text strong="true" font_size="16">better-rsui</Text>
       <Text class="tag">SHOWCASE · WGPU · XML</Text>
       <Spacer />
       <Chip background="accent">主题 {{theme.mode}}</Chip>

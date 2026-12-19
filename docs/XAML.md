@@ -1,15 +1,15 @@
 # XAML 子集加载器
 
-`bettterrsui` 能把 WPF 风格 XAML 转成原生节点树，再交给同一个 `wgpu` 渲染器。`Document::load` 按扩展名自动分派：`.xaml` 走本加载器，其余走原生 XML 方言。
+`better-rsui` 能把 WPF 风格 XAML 转成原生节点树，再交给同一个 `wgpu` 渲染器。`Document::load` 按扩展名自动分派：`.xaml` 走本加载器，其余走原生 XML 方言。
 
 ```bash
-bettterrsui check examples/settings.xaml
-bettterrsui run examples/settings.xaml
+better-rsui check examples/settings.xaml
+better-rsui run examples/settings.xaml
 ```
 
 ```rust,no_run
-let document = bettterrsui::Document::parse_xaml(include_str!("page.xaml"))?;
-let runtime = bettterrsui::XmlRuntime::new(document, Default::default(), bettterrsui::Theme::dark());
+let document = better_rsui::Document::parse_xaml(include_str!("page.xaml"))?;
+let runtime = better_rsui::XmlRuntime::new(document, Default::default(), better_rsui::Theme::dark());
 ```
 
 ## 设计原则：报告，而不是静默降级
@@ -17,7 +17,7 @@ let runtime = bettterrsui::XmlRuntime::new(document, Default::default(), bettter
 三条硬规则：
 
 1. 不认识**元素** → 加载失败，报出行号与元素名。
-2. 不认识**属性** → 加载成功，但记录一条带行号的警告；`bettterrsui check` 会打印，`launch()` 会打到 stderr。
+2. 不认识**属性** → 加载成功，但记录一条带行号的警告；`better-rsui check` 会打印，`launch()` 会打到 stderr。
 3. 不支持的**命名空间**（例如自定义 `clr-namespace:` 控件）→ 加载失败，并提示改用 Rust 注册控件。
 
 这样既不会把 XAML 悄悄渲染成错误的界面，也不会因为一个 `Opacity` 就拒绝整页。

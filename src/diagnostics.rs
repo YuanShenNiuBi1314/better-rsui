@@ -6,12 +6,12 @@
 //!
 //! | variable | effect |
 //! | --- | --- |
-//! | `BETTERRSUI_TRACE=1` | append `[brs-trace]` lines for every dispatched event |
-//! | `BETTERRSUI_STATS=1` | append `[brs-stats]` lines every 30 frames |
-//! | `BETTERRSUI_INSPECT=1` | append `[brs-rect]` lines for every node with an `id` |
-//! | `BETTERRSUI_PERF=240` | run 240 frames, write `brs-perf.json`, then close |
+//! | `BETTER_RSUI_TRACE=1` | append `[brs-trace]` lines for every dispatched event |
+//! | `BETTER_RSUI_STATS=1` | append `[brs-stats]` lines every 30 frames |
+//! | `BETTER_RSUI_INSPECT=1` | append `[brs-rect]` lines for every node with an `id` |
+//! | `BETTER_RSUI_PERF=240` | run 240 frames, write `brs-perf.json`, then close |
 //!
-//! `BETTERRSUI_LOG_DIR` picks the output directory (default: the working
+//! `BETTER_RSUI_LOG_DIR` picks the output directory (default: the working
 //! directory). Files are truncated on the first write of a run, so a benchmark
 //! never mixes two runs together.
 
@@ -39,7 +39,7 @@ fn flag(name: &str) -> bool {
 }
 
 fn dir() -> PathBuf {
-    std::env::var_os("BETTERRSUI_LOG_DIR")
+    std::env::var_os("BETTER_RSUI_LOG_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
 }
@@ -104,7 +104,7 @@ static RECTS: Sink = Sink::new();
 pub fn trace(action: &str, kind: &str) {
     TRACE.write(
         "brs-trace.log",
-        "BETTERRSUI_TRACE",
+        "BETTER_RSUI_TRACE",
         &format!("[brs-trace] t={} event={action} kind={kind}", epoch_ms()),
     );
 }
@@ -113,7 +113,7 @@ pub fn trace(action: &str, kind: &str) {
 pub fn rect(id: &str, kind: &str, rect: &eframe::egui::Rect) {
     RECTS.write(
         "brs-rects.log",
-        "BETTERRSUI_INSPECT",
+        "BETTER_RSUI_INSPECT",
         &format!(
             "[brs-rect] id={id} kind={kind} x={:.2} y={:.2} w={:.2} h={:.2}",
             rect.min.x,
@@ -130,7 +130,7 @@ pub fn rect(id: &str, kind: &str, rect: &eframe::egui::Rect) {
 pub fn inspect_enabled() -> bool {
     *RECTS
         .armed
-        .get_or_init(|| flag("BETTERRSUI_INSPECT"))
+        .get_or_init(|| flag("BETTER_RSUI_INSPECT"))
 }
 
 /// Milliseconds spent parsing and validating the document, captured once.
@@ -166,7 +166,7 @@ static FRAMES: Mutex<FrameLog> = Mutex::new(FrameLog {
 static START: OnceLock<std::time::Instant> = OnceLock::new();
 
 fn perf_budget() -> u64 {
-    std::env::var("BETTERRSUI_PERF")
+    std::env::var("BETTER_RSUI_PERF")
         .ok()
         .and_then(|text| text.trim().parse().ok())
         .unwrap_or(0)
@@ -216,7 +216,7 @@ pub fn frame(cpu_ms: f32, fps: f32, nodes: usize) -> bool {
 
     STATS.write(
         "brs-stats.log",
-        "BETTERRSUI_STATS",
+        "BETTER_RSUI_STATS",
         &format!(
             "[brs-stats] t={} frame={frame} fps={fps:.1} cpu_ms={cpu_ms:.3} nodes={nodes}",
             epoch_ms()
@@ -279,7 +279,7 @@ fn report(count: usize, mean: f64, p50: f64, p95: f64, max: f64, fps: f32, nodes
     if let Ok(mut file) = File::create(&path) {
         let _ = file.write_all(json.as_bytes());
     }
-    eprintln!("bettterrsui: perf {json}");
+    eprintln!("better-rsui: perf {json}");
 }
 
 #[cfg(test)]

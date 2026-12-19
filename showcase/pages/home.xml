@@ -3,7 +3,7 @@
     <Card background="#ffffff12" border="true" padding="20">
       <Grid columns="*,380" gap="18">
         <Column spacing="8">
-          <Text class="tag">BETTERRSUI 0.1.0 · WGPU · 声明式 XML / XAML</Text>
+          <Text class="tag">BETTER-RSUI 0.1.0 · WGPU · 声明式 XML / XAML</Text>
           <Text class="h1">桌面 UI，像写网页一样简单</Text>
           <Text class="h2" wrap="true">没有相互遮挡，没有大黑方角边框：圆角、柔光、玻璃层叠，深浅色内建切换，文字自动高对比描边。下面每个按钮都能点，点下去状态栏和日志文件都会记录。</Text>
           <Spacer height="4" />

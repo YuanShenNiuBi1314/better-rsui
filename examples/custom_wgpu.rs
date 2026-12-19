@@ -1,8 +1,8 @@
 //! Access to the shared native wgpu render state.
 
-use bettterrsui::AppBuilder;
+use better_rsui::AppBuilder;
 
-fn main() -> bettterrsui::Result<()> {
+fn main() -> better_rsui::Result<()> {
     AppBuilder::from_xml(
         r#"<Ui title="Custom wgpu resources" size="640x420">
             <Card><Column>
@@ -16,7 +16,7 @@ fn main() -> bettterrsui::Result<()> {
         let render_state = context
             .wgpu_render_state
             .as_ref()
-            .expect("bettterrsui always launches with wgpu");
+            .expect("better-rsui always launches with wgpu");
         println!("wgpu adapter: {:?}", render_state.adapter.get_info());
         println!("device and queue are available for custom render passes");
     })

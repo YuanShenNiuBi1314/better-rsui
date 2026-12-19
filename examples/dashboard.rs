@@ -1,5 +1,5 @@
 //! Full native XML dashboard example.
 
-fn main() -> bettterrsui::Result<()> {
-    bettterrsui::demo::run()
+fn main() -> better_rsui::Result<()> {
+    better_rsui::demo::run()
 }

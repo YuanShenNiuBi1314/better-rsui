@@ -386,18 +386,18 @@ pub fn notification(title: &str, body: &str) {
     match notify_rust::Notification::new()
         .summary(title)
         .body(body)
-        .appname("bettterrsui")
+        .appname("better-rsui")
         .show()
     {
         Ok(_) => {}
-        Err(error) => eprintln!("bettterrsui: notification failed: {error}"),
+        Err(error) => eprintln!("better-rsui: notification failed: {error}"),
     }
 }
 
 /// Without the `system` feature, requests are reported but not executed.
 #[cfg(not(feature = "system"))]
 pub fn execute(request: &Request, _state: &mut State, _context: &eframe::egui::Context) -> bool {
-    eprintln!("bettterrsui: `system` feature disabled, ignored {request:?}");
+    eprintln!("better-rsui: `system` feature disabled, ignored {request:?}");
     true
 }
 
@@ -420,7 +420,7 @@ pub fn drain(_state: &mut State) -> usize {
 /// Without the `system` feature, notifications fall back to stderr.
 #[cfg(not(feature = "system"))]
 pub fn notification(title: &str, body: &str) {
-    eprintln!("bettterrsui: notification `{title}`: {body}");
+    eprintln!("better-rsui: notification `{title}`: {body}");
 }
 
 #[cfg(test)]

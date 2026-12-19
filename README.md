@@ -1,11 +1,11 @@
-# bettterrsui
+# better-rsui
 
 **用 XML / XAML 写 Rust 桌面程序 —— 像写网页一样简单，跑起来是原生。**
 **Native Rust desktop GUI in declarative XML / XAML — web-like authoring, native speed.**
 
 `0.1.0-nt` · 作者 / Author: **Beijing Academy ZiYi Zhang** · License: MIT OR Apache-2.0
 
-[中文](#中文) · [English](#english) · [XML 参考](docs/XML.md) · [XAML 参考](docs/XAML.md) · [架构](docs/ARCHITECTURE.md) · [与 egui 对比](docs/EGUI-VS-BETTERRSUI.md) · [基准](docs/BENCHMARKS.md)
+[中文](#中文) · [English](#english) · [XML 参考](docs/XML.md) · [XAML 参考](docs/XAML.md) · [架构](docs/ARCHITECTURE.md) · [与 egui 对比](docs/EGUI-VS-BETTER-RSUI.md) · [基准](docs/BENCHMARKS.md)
 
 ![blurred desktop background](docs/images/desktop-bg-lake.png)
 
@@ -15,12 +15,12 @@
 
 ### 这是什么
 
-`bettterrsui` 是建在 `egui` / `eframe 0.38` + `wgpu` 之上的**声明式 UI 运行时**：
+`better-rsui` 是建在 `egui` / `eframe 0.38` + `wgpu` 之上的**声明式 UI 运行时**：
 
 - **界面** 用 XML（或 WPF 风格的 XAML 子集）描述，41 种节点开箱即用；
 - **样式** 用 `<Styles>` + 选择器描述（`Button.primary`、`:hover`、`:focus`、`:disabled`，类 CSS 的继承与类匹配）；
 - **行为** 用动作串描述（`on_click="increment:count"`、`set:tab=0`、`theme:dark`…），只有没被识别的动作才需要写 Rust；
-- **交付** 没有 Chromium、Node 或 WebView —— 产物就是一个原生可执行文件，`bettterrsui bundle` 能把 XML 直接编进二进制做单文件绿色版。
+- **交付** 没有 Chromium、Node 或 WebView —— 产物就是一个原生可执行文件，`better-rsui bundle` 能把 XML 直接编进二进制做单文件绿色版。
 
 一句话：**egui 的性能与零依赖 + Web 式的声明开发体验**。
 
@@ -38,15 +38,15 @@
   - **原生系统能力**：系统对话框、确认框、文件/目录/保存选择框、通知、剪贴板，一行动作串调用，全部后台线程非阻塞；
   - **内建深浅色**（`theme="auto|light|dark"`）、透明玻璃窗（Acrylic / Mica / Tabbed / Blur，Windows `SetWindowCompositionAttribute`）。
 
-**边界**（不吹大）：当前是 `0.1.0-nt` 预览版；XAML 只覆盖文档化的子集（不支持 `ControlTemplate` / Storyboard，加载时会带行号报错而不是静默降级）；无绝对定位（`Area`）；无 XML→Rust 代码生成（解释执行节点树）；伪类只覆盖 `:hover/:focus/:disabled`；无完整 CSS 层叠，节点属性仍是最高优先级。详见 [docs/EGUI-VS-BETTERRSUI.md](docs/EGUI-VS-BETTERRSUI.md)。
+**边界**（不吹大）：当前是 `0.1.0-nt` 预览版；XAML 只覆盖文档化的子集（不支持 `ControlTemplate` / Storyboard，加载时会带行号报错而不是静默降级）；无绝对定位（`Area`）；无 XML→Rust 代码生成（解释执行节点树）；伪类只覆盖 `:hover/:focus/:disabled`；无完整 CSS 层叠，节点属性仍是最高优先级。详见 [docs/EGUI-VS-BETTER-RSUI.md](docs/EGUI-VS-BETTER-RSUI.md)。
 
 ### 快速开始
 
 需要 **Rust 1.95+**（edition 2024）。
 
 ```bash
-git clone https://github.com/YuanShenNiuBi1314/bettterrsui.git
-cd bettterrsui
+git clone https://github.com/YuanShenNiuBi1314/better-rsui.git
+cd better-rsui
 cargo run -- run examples/gallery.xml      # 全控件画廊
 cargo run -- run examples/showcase.xml     # 栅格 + 样式表 + 标签页 + 声明式交互
 cargo run -- run examples/system.xml       # 原生对话框 / 文件选择 / 通知 / 窗口事件
@@ -58,17 +58,17 @@ cd showcase && cargo run --release         # 完整验收程序（见下文“sh
 CLI：
 
 ```bash
-bettterrsui check ui.xml                   # 校验并报告带行号的错误/警告
-bettterrsui run ui.xml                     # 运行（.xaml 自动识别）
-bettterrsui bundle ui.xml -o build/ops     # 生成单文件绿色版 crate
+better-rsui check ui.xml                   # 校验并报告带行号的错误/警告
+better-rsui run ui.xml                     # 运行（.xaml 自动识别）
+better-rsui bundle ui.xml -o build/ops     # 生成单文件绿色版 crate
 ```
 
 ### 最小应用
 
 ```rust,no_run
-use bettterrsui::AppBuilder;
+use better_rsui::AppBuilder;
 
-fn main() -> bettterrsui::Result<()> {
+fn main() -> better_rsui::Result<()> {
     AppBuilder::from_xml(r#"
         <Ui title="Counter" size="640x420" theme="dark">
             <Card>
@@ -157,8 +157,8 @@ fn main() -> bettterrsui::Result<()> {
 
 ```rust,no_run
 // Rust 侧同样一行：
-let app = bettterrsui::AppBuilder::from_file("ui.xml")?
-    .with_background(bettterrsui::background::DesktopBackground::new(None).blur(24.0));
+let app = better_rsui::AppBuilder::from_file("ui.xml")?
+    .with_background(better_rsui::background::DesktopBackground::new(None).blur(24.0));
 ```
 
 虚化的窗口里仍然看得见桌面：壁纸上是“BRS”，窗口里就是虚化的“BRS”，位置一模一样。
@@ -168,7 +168,7 @@ let app = bettterrsui::AppBuilder::from_file("ui.xml")?
 ### 加载 XAML
 
 ```rust,no_run
-let app = bettterrsui::AppBuilder::from_xaml(r#"
+let app = better_rsui::AppBuilder::from_xaml(r#"
     <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Hi">
         <StackPanel>
             <TextBlock Text="Hello" FontSize="24" />
@@ -187,7 +187,7 @@ app.launch()
 - **单文件交付**：
 
 ```bash
-bettterrsui bundle examples/showcase.xml -o build/ops --name ops-console
+better-rsui bundle examples/showcase.xml -o build/ops --name ops-console
 cd build/ops && cargo build --release     # target/release/ops-console 即单文件，XML 已编译进去
 ```
 
@@ -207,7 +207,7 @@ cd showcase && cargo run --release
 
 ### 访问 wgpu / 嵌入现有应用
 
-- `on_setup(|cc| …)` 在原生图形上下文创建后执行，可拿到共享的 `adapter / device / queue` 注册自定义 `egui_wgpu` 回调；`bettterrsui::{egui, wgpu, eframe}` 直接 re-export。
+- `on_setup(|cc| …)` 在原生图形上下文创建后执行，可拿到共享的 `adapter / device / queue` 注册自定义 `egui_wgpu` 回调；`better_rsui::{egui, wgpu, eframe}` 直接 re-export。
 - `XmlRuntime::new(document, state, theme)` 可以嵌进任何已有 `eframe::App`，在 `ui()` 里调 `runtime.show(ui)`。
 
 ### 文档
@@ -215,7 +215,7 @@ cd showcase && cargo run --release
 - [docs/XML.md](docs/XML.md) — 节点与属性权威参考
 - [docs/XAML.md](docs/XAML.md) — XAML 子集映射与限制
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 模块与数据流
-- [docs/EGUI-VS-BETTERRSUI.md](docs/EGUI-VS-BETTERRSUI.md) — 与 egui 的逐项能力对比和优化点
+- [docs/EGUI-VS-BETTER-RSUI.md](docs/EGUI-VS-BETTER-RSUI.md) — 与 egui 的逐项能力对比和优化点
 - [docs/BENCHMARKS.md](docs/BENCHMARKS.md) / [docs/COMPARISON.md](docs/COMPARISON.md) — 性能数字与复现方式
 
 ### 测试
@@ -233,14 +233,14 @@ MIT OR Apache-2.0 © Beijing Academy ZiYi Zhang
 
 ## English
 
-### What is bettterrsui?
+### What is better-rsui?
 
-`bettterrsui` is a **declarative UI runtime** built on top of `egui` / `eframe 0.38` + `wgpu`.
+`better-rsui` is a **declarative UI runtime** built on top of `egui` / `eframe 0.38` + `wgpu`.
 
 - **UI** is described in XML (or a WPF-style **XAML subset**) — 41 built-in node types.
 - **Styles** are `<Styles>` sheets with selectors (`Button.primary`, `:hover`, `:focus`, `:disabled`), CSS-like inheritance and class matching.
 - **Behaviour** is action strings (`on_click="increment:count"`, `set:tab=0`, `theme:dark`, …). Rust callbacks are only needed for actions you invent yourself.
-- **Shipping**: no Chromium, no Node, no WebView. A release build is a single native executable; `bettterrsui bundle` compiles XML into the binary with `include_str!`.
+- **Shipping**: no Chromium, no Node, no WebView. A release build is a single native executable; `better-rsui bundle` compiles XML into the binary with `include_str!`.
 
 In one sentence: **egui's performance and zero-dependency footprint with a web-like declarative authoring experience.**
 
@@ -258,15 +258,15 @@ In one sentence: **egui's performance and zero-dependency footprint with a web-l
   - **Native system capabilities**: message boxes, confirm dialogs, file/folder/save pickers, notifications and clipboard — one action string each, all on background threads (non-blocking);
   - **Built-in light/dark** (`theme="auto|light|dark"`) and translucent windows (Acrylic / Mica / Tabbed / Blur via Windows `SetWindowCompositionAttribute`).
 
-**Honest limits** (`0.1.0-nt` preview): XAML covers a documented subset only (`ControlTemplate` / Storyboard are rejected with a line number, not silently ignored); no absolute positioning (`Area`); no XML→Rust code generation (the tree is interpreted); pseudo-classes are limited to `:hover/:focus/:disabled`; there is no full CSS cascade — node attributes still win. See [docs/EGUI-VS-BETTERRSUI.md](docs/EGUI-VS-BETTERRSUI.md).
+**Honest limits** (`0.1.0-nt` preview): XAML covers a documented subset only (`ControlTemplate` / Storyboard are rejected with a line number, not silently ignored); no absolute positioning (`Area`); no XML→Rust code generation (the tree is interpreted); pseudo-classes are limited to `:hover/:focus/:disabled`; there is no full CSS cascade — node attributes still win. See [docs/EGUI-VS-BETTER-RSUI.md](docs/EGUI-VS-BETTER-RSUI.md).
 
 ### Quick start
 
 Requires **Rust 1.95+** (edition 2024).
 
 ```bash
-git clone https://github.com/YuanShenNiuBi1314/bettterrsui.git
-cd bettterrsui
+git clone https://github.com/YuanShenNiuBi1314/better-rsui.git
+cd better-rsui
 cargo run -- run examples/gallery.xml      # all-widgets gallery
 cargo run -- run examples/showcase.xml     # grid + stylesheet + tabs + actions
 cargo run -- run examples/system.xml       # native dialogs / pickers / notifications / window events
@@ -278,17 +278,17 @@ cd showcase && cargo run --release         # the full showcase app
 CLI:
 
 ```bash
-bettterrsui check ui.xml                   # validate, with line-numbered errors/warnings
-bettterrsui run ui.xml                     # run (.xaml auto-detected)
-bettterrsui bundle ui.xml -o build/ops     # single-file portable crate
+better-rsui check ui.xml                   # validate, with line-numbered errors/warnings
+better-rsui run ui.xml                     # run (.xaml auto-detected)
+better-rsui bundle ui.xml -o build/ops     # single-file portable crate
 ```
 
 ### Minimal app
 
 ```rust,no_run
-use bettterrsui::AppBuilder;
+use better_rsui::AppBuilder;
 
-fn main() -> bettterrsui::Result<()> {
+fn main() -> better_rsui::Result<()> {
     AppBuilder::from_xml(r#"
         <Ui title="Counter" size="640x420" theme="dark">
             <Card>
@@ -331,8 +331,8 @@ fn main() -> bettterrsui::Result<()> {
 | `desktop` / `desktop:path` | **blurred version of the current system wallpaper**, aligned to the window in monitor coordinates; reloads automatically within 1.5 s |
 
 ```rust,no_run
-let app = bettterrsui::AppBuilder::from_file("ui.xml")?
-    .with_background(bettterrsui::background::DesktopBackground::new(None).blur(24.0));
+let app = better_rsui::AppBuilder::from_file("ui.xml")?
+    .with_background(better_rsui::background::DesktopBackground::new(None).blur(24.0));
 ```
 
 The blurred text on the wallpaper lines up pixel-for-pixel with the real desktop:
@@ -342,7 +342,7 @@ The blurred text on the wallpaper lines up pixel-for-pixel with the real desktop
 ### Loading XAML
 
 ```rust,no_run
-let app = bettterrsui::AppBuilder::from_xaml(r#"
+let app = better_rsui::AppBuilder::from_xaml(r#"
     <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Hi">
         <StackPanel>
             <TextBlock Text="Hello" FontSize="24" />
@@ -361,7 +361,7 @@ app.launch()
 - **Single-file build**:
 
 ```bash
-bettterrsui bundle examples/showcase.xml -o build/ops --name ops-console
+better-rsui bundle examples/showcase.xml -o build/ops --name ops-console
 cd build/ops && cargo build --release     # target/release/ops-console, XML compiled in
 ```
 
@@ -378,7 +378,7 @@ On the “主题与背景” page press **桌面背景虚化** to see the blurre
 
 ### Embedding / accessing wgpu
 
-- `on_setup(|cc| …)` runs once the native graphics context exists — grab the shared `adapter / device / queue` and register custom `egui_wgpu` callbacks. `bettterrsui::{egui, wgpu, eframe}` are re-exported.
+- `on_setup(|cc| …)` runs once the native graphics context exists — grab the shared `adapter / device / queue` and register custom `egui_wgpu` callbacks. `better_rsui::{egui, wgpu, eframe}` are re-exported.
 - `XmlRuntime::new(document, state, theme)` embeds into any existing `eframe::App`; call `runtime.show(ui)` inside `ui()`.
 
 ### Documentation
@@ -386,7 +386,7 @@ On the “主题与背景” page press **桌面背景虚化** to see the blurre
 - [docs/XML.md](docs/XML.md) — authoritative node & attribute reference
 - [docs/XAML.md](docs/XAML.md) — XAML subset mapping and limits
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — modules and data flow
-- [docs/EGUI-VS-BETTERRSUI.md](docs/EGUI-VS-BETTERRSUI.md) — capability-by-capability comparison with egui
+- [docs/EGUI-VS-BETTER-RSUI.md](docs/EGUI-VS-BETTER-RSUI.md) — capability-by-capability comparison with egui
 - [docs/BENCHMARKS.md](docs/BENCHMARKS.md) / [docs/COMPARISON.md](docs/COMPARISON.md) — numbers and how to reproduce
 
 ### Tests

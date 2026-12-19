@@ -1,9 +1,9 @@
-# egui vs bettterrsui: the same screen twice
+# egui vs better-rsui: the same screen twice
 
 The demo answers one question: what does the declarative layer actually remove?
 
 - `examples/compare_egui.rs` — the screen hand-written with plain `egui` / `eframe`.
-- `examples/flow.xml` — the same screen as XML, rendered by `bettterrsui`.
+- `examples/flow.xml` — the same screen as XML, rendered by `better-rsui`.
 
 Run both, then resize the window.
 
@@ -21,7 +21,7 @@ cargo run --example compare_egui -- 700x760 --naive
 
 ## What differs, concretely
 
-| | plain egui | bettterrsui |
+| | plain egui | better-rsui |
 | --- | --- | --- |
 | Reflow on resize | `horizontal` never wraps; fitting cards into lines is a manual `chunks(per_row)` loop recomputed every frame | `wrap="true"` on the row |
 | Card layout | the card body inherits the row's horizontal layout, so it must open `ui.vertical` and re-apply its own spacing | `<Card>` always stacks its children vertically |
@@ -38,7 +38,7 @@ The same window with `flow.xml` produces two cards per line, three lines, all in
 
 ## What stays true
 
-- Both versions use the same egui tessellation and the same `wgpu` swapchain. bettterrsui does not replace the rendering stack.
+- Both versions use the same egui tessellation and the same `wgpu` swapchain. better-rsui does not replace the rendering stack.
 - Flow layout comes from the renderer, not from a browser engine: there is no CSS cascade, no float, no absolute positioning, no `z-index` layering.
 - Wrapping is decided from each child's declared width. Children without `width` or `min_width` keep the remaining space instead of asking for a new line.
 - This is a `0.1.0-nt` preview. `docs/XML.md` is the authoritative list of attributes.

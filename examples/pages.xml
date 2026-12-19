@@ -1,4 +1,4 @@
-<Ui title="bettterrsui · dynamic pages" size="1000x660" theme="dark" padding="20" spacing="12"
+<Ui title="better-rsui · dynamic pages" size="1000x660" theme="dark" padding="20" spacing="12"
     pages_dir="pages" initial="page=overview,requests=128,threads=8,tickets=3,note=,region=Beijing,enabled=true,accent=#7175FF">
   <Styles>
     <Style selector="Text.title" font_size="26" strong="true" />
@@ -25,6 +25,6 @@
     <Text class="hint">active page</Text>
     <Chip color="muted">{{page}}</Chip>
     <Spacer />
-    <Text class="hint">bettterrsui · wgpu</Text>
+    <Text class="hint">better-rsui · wgpu</Text>
   </Row>
 </Ui>

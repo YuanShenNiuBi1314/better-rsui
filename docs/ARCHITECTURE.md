@@ -36,7 +36,7 @@ Styles are compiled once at load time, so rendering performs no selector matchin
 
 ## Rendering strategy
 
-The backend deliberately reuses egui's mature input, text shaping, tessellation and platform integrations. bettterrsui owns the document model, binding semantics, visual tokens and runtime. `AppBuilder` forces eframe's `Renderer::Wgpu` rather than its separate Glow renderer. The wgpu backend itself is selected by the platform and may be Vulkan, Metal, DX12 or GL.
+The backend deliberately reuses egui's mature input, text shaping, tessellation and platform integrations. better-rsui owns the document model, binding semantics, visual tokens and runtime. `AppBuilder` forces eframe's `Renderer::Wgpu` rather than its separate Glow renderer. The wgpu backend itself is selected by the platform and may be Vulkan, Metal, DX12 or GL.
 
 ### Grid layout
 
