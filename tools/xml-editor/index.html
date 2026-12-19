@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>better-rsui · 拖拽即所得 XML 编辑器</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1220; --panel:#151c2e; --panel2:#1b2438; --line:#2a3550; --text:#e8eefc; --muted:#8b9ab8; --accent:#5b9dff; --accent2:#3ddba0; --danger:#ff6b7a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(1200px 600px at 15% -10%, #1d2b4d 0%, var(--bg) 55%); color: var(--text); font: 13px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  #app { display: grid; grid-template-columns: 190px 1fr 300px 360px; grid-template-rows: 46px 1fr; height: 100%; gap: 10px; padding: 10px; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 700; letter-spacing: .4px; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  header .grow { flex: 1; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 6px 12px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #081020; font-weight: 600; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .panel h2 { font-size: 12px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin: 0; padding: 10px 12px 8px; }
+  .panel .body { padding: 0 10px 10px; overflow: auto; flex: 1; min-height: 0; }
+  .palette { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pal-item { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 7px 6px; text-align: center; cursor: grab; user-select: none; transition: border-color .12s, transform .12s; }
+  .pal-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .pal-item.container { border-style: dashed; color: var(--accent2); }
+  .pal-sep { grid-column: 1 / -1; color: var(--muted); font-size: 11px; padding-top: 6px; }
+  #canvas { overflow: auto; padding: 12px; background: #0a0f1a; border-radius: 14px; border: 1px solid var(--line); position: relative; min-height: 0; }
+  .node { position: relative; border: 1px dashed transparent; border-radius: 10px; padding: 4px; margin: 2px 0; transition: border-color .1s, background .1s; }
+  .node.dragover { border-color: var(--accent); background: #5b9dff18; }
+  .node.selected { border-color: var(--accent2); background: #3ddba012; }
+  .node > .tag { position: absolute; top: -9px; left: 8px; background: #0a0f1a; color: var(--muted); font-size: 10px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--line); pointer-events: none; }
+  .node.selected > .tag { color: var(--accent2); border-color: var(--accent2); }
+  .n-column, .n-page { display: flex; flex-direction: column; gap: 6px; }
+  .n-row { display: flex; flex-direction: row; gap: 6px; align-items: center; }
+  .n-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .n-card { background: #ffffff0d; border: 1px solid #ffffff20; border-radius: 12px; padding: 10px; }
+  .n-text { color: var(--text); padding: 2px 4px; }
+  .n-button { background: var(--accent); color: #081020; font-weight: 600; border-radius: 9px; padding: 4px 12px; display: inline-block; }
+  .n-input { background: #0a0f1a; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); padding: 3px 8px; }
+  .n-slider { height: 10px; background: linear-gradient(90deg, var(--accent) 55%, #2a3550 55%); border-radius: 6px; }
+  .n-progress { height: 8px; background: linear-gradient(90deg, var(--accent2) 62%, #2a3550 62%); border-radius: 5px; }
+  .n-chip { display: inline-block; background: #5b9dff2b; color: var(--text); border-radius: 999px; padding: 1px 10px; font-size: 11px; }
+  .n-separator { height: 1px; background: var(--line); margin: 6px 0; }
+  .n-spacer { height: 8px; }
+  .n-scroll { max-height: 120px; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+  details { color: var(--muted); font-size: 11px; margin-top: 8px; }
+  .insp label { display: block; color: var(--muted); font-size: 11px; margin: 8px 0 2px; }
+  .insp input, .insp select { width: 100%; background: #0a0f1a; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 5px 8px; font: inherit; }
+  #xml { width: 100%; height: 100%; min-height: 280px; resize: none; background: #0a0f1a; color: #a7c7ff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: 12px/1.55 Consolas, "Cascadia Mono", monospace; white-space: pre; }
+  .rowbtns { display: flex; gap: 6px; padding: 8px 10px 0; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 11px; padding: 0 12px 8px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>better-rsui <span style="color:var(--accent)">XML 编辑器</span></h1>
+    <span class="sub">拖控件 → 改属性 → 自动生成 XML</span>
+    <span class="grow"></span>
+    <button id="btn-sample">载入示例</button>
+    <button id="btn-import">导入 XML</button>
+    <button id="btn-copy">复制 XML</button>
+    <button class="primary" id="btn-save">保存 .xml</button>
+  </header>
+  <div class="panel"><h2>控件</h2><div class="body"><div class="palette" id="palette"></div></div></div>
+  <div id="canvas" class="panel" style="padding:12px"></div>
+  <div class="panel"><h2>属性</h2><div class="body insp" id="insp"></div></div>
+  <div class="panel">
+    <h2>XML</h2>
+    <div class="body" style="display:flex;flex-direction:column"><textarea id="xml" spellcheck="false"></textarea></div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============================ 纯模型（可在 Node 中单测） ============================ */
+const CONTAINERS = new Set(["Page", "Column", "Row", "Card", "Grid", "Scroll"]);
+const PALETTE = [
+  "Text", "Button", "Card", "Row", "Column", "Grid",
+  "TextInput", "Slider", "Progress", "Checkbox", "Chip", "Separator", "Spacer", "Scroll"
+];
+const DEFAULT_ATTRS = {
+  Button: () => ({ class: "ghost", on_click: "toast:按钮被点击" }),
+  Text: () => ({ class: "h2", wrap: "true" }),
+  Card: () => ({ background: "#ffffff0e", border: "true" }),
+  Column: () => ({ spacing: "8" }),
+  Row: () => ({ spacing: "8" }),
+  Grid: () => ({ columns: "*,*,*", gap: "10" }),
+  TextInput: () => ({ bind: "query", placeholder: "输入…" }),
+  Slider: () => ({ bind: "load", min: "0", max: "100", decimals: "0", text: "%" }),
+  Progress: () => ({ value: "{{load}}" }),
+  Checkbox: () => ({ bind: "auto_apply" }),
+  Chip: () => ({ background: "surface" }),
+  Separator: () => ({}),
+  Spacer: () => ({ height: "4" }),
+  Scroll: () => ({ height: "120" })
+};
+const DEFAULT_TEXT = { Text: "文本", Button: "按钮", Chip: "标签" };
+let uid = 0;
+function node(kind, attrs, text, children) {
+  return { uid: ++uid, kind, attrs: Object.assign({}, attrs || {}), text: text || "", children: children || [] };
+}
+function escAttr(value) { return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function escText(value) { return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function nodeToXml(root, indent) {
+  indent = indent || 0;
+  const pad = "  ".repeat(indent);
+  function one(n, depth) {
+    const p = "  ".repeat(depth);
+    const attrs = Object.entries(n.attrs).filter(([, v]) => v !== "" && v !== undefined && v !== null).map(([k, v]) => ` ${k}="${escAttr(v)}"`).join("");
+    if (!n.children.length && !n.text) return `${p}<${n.kind}${attrs} />`;
+    if (!n.children.length) return `${p}<${n.kind}${attrs}>${escText(n.text)}</${n.kind}>`;
+    const inner = n.children.map(c => one(c, depth + 1)).join("\n");
+    const textPart = n.text ? `${p}  ${escText(n.text)}\n` : "";
+    return `${p}<${n.kind}${attrs}>\n${textPart}${inner}\n${p}</${n.kind}>`;
+  }
+  return one(root, indent) + "\n";
+}
+function parseXml(source) {
+  const cleaned = source.replace(/<\?[\s\S]*?\?>/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const root = node("__root__", {}, "", []);
+  const stack = [root];
+  const re = /<\/([A-Za-z_][\w.-]*)\s*>|<([A-Za-z_][\w.-]*)((?:\s+[^<>]*?)?)(\/?)>|([^<]+)/g;
+  let m;
+  while ((m = re.exec(cleaned))) {
+    const parent = stack[stack.length - 1];
+    if (m[1]) { if (stack.length > 1) stack.pop(); continue; }
+    if (m[2]) {
+      const attrs = {};
+      const attrRe = /([A-Za-z_][\w.-]*)\s*=\s*"([^"]*)"/g;
+      let a;
+      while ((a = attrRe.exec(m[3] || ""))) {
+        attrs[a[1]] = a[2].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+      }
+      const n = node(m[2], attrs, "", []);
+      parent.children.push(n);
+      if (!m[4]) stack.push(n);
+      continue;
+    }
+    if (m[5]) {
+      const t = m[5].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+      if (t) parent.text = (parent.text ? parent.text + " " : "") + t;
+    }
+  }
+  return root.children[0] || node("Page", {}, "", []);
+}
+function stat(tag, title, body) {
+  return node("Card", { background: "#ffffff0e", border: "true" }, "", [
+    node("Column", { spacing: "6" }, "", [
+      node("Text", { class: "tag" }, tag),
+      node("Text", { strong: "true", font_size: "15" }, title),
+      node("Text", { class: "h2", wrap: "true" }, body)
+    ])
+  ]);
+}
+function chip(text) { return node("Chip", { background: "surface" }, text); }
+/* 示例工程：Studio 页 —— 由编辑器模型导出，随后直接放进 showcase */
+function makeDemo() {
+  return node("Page", { id: "studio", title: "工作室 · 拖拽编辑器生成" }, "", [
+    node("Column", { spacing: "14" }, "", [
+      node("Card", { padding: "20" }, "", [
+        node("Grid", { columns: "*,320", gap: "18" }, "", [
+          node("Column", { spacing: "8" }, "", [
+            node("Text", { class: "tag" }, "BETTER-RSUI 0.2.0 · 拖拽即所得编辑器导出"),
+            node("Text", { class: "h1" }, "工作室 Studio"),
+            node("Text", { class: "h2", wrap: "true" }, "这个页面不是手写 XML：它由 tools/xml-editor 拖出来、自动生成标记，再原样编进产物。"),
+            node("Row", { spacing: "8", height: "36" }, "", [
+              node("Button", { variant: "primary", on_click: "toast:Studio|已保存工作区" }, "保存工作区"),
+              node("Button", { class: "ghost", on_click: "nav:home" }, "回到首页")
+            ])
+          ]),
+          node("Column", { spacing: "8" }, "", [
+            node("Text", { class: "tag" }, "当前负载"),
+            node("Slider", { id: "studio-load", bind: "load", min: "0", max: "100", decimals: "0", text: "%" }),
+            node("Progress", { value: "{{load}}" })
+          ])
+        ])
+      ]),
+      node("Grid", { columns: "*,*,*", gap: "12" }, "", [
+        stat("01 · 卡片", "圆角柔光", "Card + padding，没有硬边框"),
+        stat("02 · 表单", "双向绑定", "TextInput 绑 query，Slider 绑 load"),
+        stat("03 · 进度", "状态驱动", "进度条随滑块实时变化")
+      ]),
+      node("Grid", { columns: "380,*", gap: "12" }, "", [
+        node("Card", { background: "#ffffff0e", border: "true" }, "", [
+          node("Column", { spacing: "10" }, "", [
+            node("Text", { strong: "true", font_size: "15" }, "过滤器"),
+            node("TextInput", { id: "studio-query", bind: "query", placeholder: "输入关键字…" }),
+            node("Checkbox", { bind: "auto_apply" }, "更改后自动应用"),
+            node("Slider", { id: "studio-priority", bind: "load", min: "0", max: "100", decimals: "0", text: "%" }),
+            node("Separator", {}, "", []),
+            node("Row", { spacing: "8", height: "34" }, "", [
+              node("Button", { class: "ghost", on_click: "toast:已应用|筛选条件已生效" }, "应用"),
+              node("Button", { class: "ghost", on_click: "increment:clicks" }, "计数 +1")
+            ])
+          ])
+        ]),
+        node("Card", { background: "#ffffff0e", border: "true" }, "", [
+          node("Column", { spacing: "8" }, "", [
+            node("Text", { class: "tag" }, "组件清单"),
+            node("Row", { spacing: "8" }, "", [chip("Text"), chip("Card"), chip("Grid"), chip("Slider"), chip("TextInput")]),
+            node("Text", { class: "h2", wrap: "true" }, "把左边控件拖进任意容器，松手处自动插入；右侧属性面板改什么，XML 与预览同步变化。"),
+            node("Spacer", { height: "4" }),
+            node("Text", { class: "muted" }, "提示：拖动时出现蓝色高亮，选中节点后按 Delete 删除。")
+          ])
+        ])
+      ])
+    ])
+  ]);
+}
+
+/* ============================ 浏览器交互 ============================ */
+if (typeof window !== "undefined") {
+  const state = { root: makeDemo(), selected: null, dragKind: null };
+  const $ = id => document.getElementById(id);
+  const canvas = $("canvas"), insp = $("insp"), xmlBox = $("xml");
+
+  function findParent(target, current, parent) {
+    if (!current) return null;
+    if (current === target) return parent;
+    for (const child of current.children) {
+      const hit = findParent(target, child, current);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  function renderPalette() {
+    const pal = $("palette");
+    pal.innerHTML = "";
+    let sawSep = false;
+    for (const kind of PALETTE) {
+      const container = CONTAINERS.has(kind);
+      if (!sawSep && !container) { sawSep = true; const s = document.createElement("div"); s.className = "pal-sep"; s.textContent = "基础控件"; pal.appendChild(s); }
+      const item = document.createElement("div");
+      item.className = "pal-item" + (container ? " container" : "");
+      item.textContent = kind;
+      item.draggable = true;
+      item.addEventListener("dragstart", e => { state.dragKind = kind; e.dataTransfer.setData("text/plain", kind); e.dataTransfer.effectAllowed = "copy"; });
+      item.addEventListener("dragend", () => { state.dragKind = null; });
+      item.addEventListener("dblclick", () => { addTo(state.root, kind); });
+      pal.appendChild(item);
+    }
+  }
+  function addTo(container, kind) {
+    const n = node(kind, DEFAULT_ATTRS[kind] ? DEFAULT_ATTRS[kind]() : {}, DEFAULT_TEXT[kind] || "", []);
+    container.children.push(n);
+    state.selected = n;
+    refresh();
+  }
+  function renderNode(n) {
+    const el = document.createElement("div");
+    el.className = "node n-" + n.kind.toLowerCase() + (state.selected === n ? " selected" : "");
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = n.kind + (n.attrs.id ? "#" + n.attrs.id : "");
+    el.appendChild(tag);
+    if (n.kind === "Text" || n.kind === "Button" || n.kind === "Chip") {
+      const span = document.createElement("span");
+      span.textContent = n.text || "…";
+      el.appendChild(span);
+    } else if (n.kind === "TextInput") {
+      el.textContent = n.attrs.placeholder || "输入…";
+    } else if (n.kind === "Checkbox") {
+      el.textContent = "☑ " + (n.text || "选项");
+    }
+    for (const child of n.children) el.appendChild(renderNode(child));
+    el.addEventListener("click", e => { e.stopPropagation(); state.selected = n; refresh(); });
+    if (CONTAINERS.has(n.kind)) {
+      el.addEventListener("dragover", e => { if (!state.dragKind) return; e.preventDefault(); e.stopPropagation(); el.classList.add("dragover"); });
+      el.addEventListener("dragleave", () => el.classList.remove("dragover"));
+      el.addEventListener("drop", e => {
+        e.preventDefault(); e.stopPropagation(); el.classList.remove("dragover");
+        const kind = state.dragKind || e.dataTransfer.getData("text/plain");
+        if (!kind || !PALETTE.includes(kind)) return;
+        addTo(n, kind);
+      });
+    }
+    return el;
+  }
+  function renderInspector() {
+    insp.innerHTML = "";
+    const n = state.selected;
+    if (!n) { insp.innerHTML = '<div class="hint" style="padding:0">从左侧拖一个控件到画布，或点击画布中的节点。</div>'; return; }
+    const title = document.createElement("div");
+    title.innerHTML = `<b style="color:var(--accent2)">${n.kind}</b> <span style="color:var(--muted)">(${n.children.length} 个子节点)</span>`;
+    insp.appendChild(title);
+    if (!CONTAINERS.has(n.kind) || n.kind === "Scroll") {
+      const l = document.createElement("label"); l.textContent = "文本"; insp.appendChild(l);
+      const t = document.createElement("input"); t.value = n.text; t.addEventListener("input", () => { n.text = t.value; refreshXml(); renderCanvas(); });
+      insp.appendChild(t);
+    }
+    const known = {
+      Page: ["id", "title", "size"], Text: ["class", "strong", "font_size", "color", "wrap"],
+      Button: ["id", "class", "variant", "on_click", "height"], Card: ["background", "border", "padding", "rounding"],
+      Row: ["spacing", "height"], Column: ["spacing"], Grid: ["columns", "gap"], TextInput: ["id", "bind", "placeholder"],
+      Slider: ["id", "bind", "min", "max", "decimals", "text"], Progress: ["value"], Checkbox: ["bind"],
+      Chip: ["background"], Scroll: ["height"], Spacer: ["height"]
+    }[n.kind] || [];
+    const keys = Array.from(new Set([...known, ...Object.keys(n.attrs)]));
+    for (const key of keys) {
+      const l = document.createElement("label"); l.textContent = key; insp.appendChild(l);
+      const t = document.createElement("input");
+      t.value = n.attrs[key] || "";
+      t.placeholder = known.includes(key) ? "（可留空）" : "";
+      t.addEventListener("input", () => { if (t.value === "") delete n.attrs[key]; else n.attrs[key] = t.value; refreshXml(); renderCanvas(); });
+      insp.appendChild(t);
+    }
+    const row = document.createElement("div"); row.className = "rowbtns"; row.style.padding = "10px 0 0";
+    const del = document.createElement("button"); del.textContent = "删除节点"; del.addEventListener("click", () => {
+      const parent = findParent(n, state.root, null);
+      if (!parent) return;
+      parent.children = parent.children.filter(c => c !== n);
+      state.selected = parent;
+      refresh();
+    });
+    row.appendChild(del);
+    insp.appendChild(row);
+  }
+  function refreshXml() { xmlBox.value = nodeToXml(state.root); }
+  function renderCanvas() {
+    canvas.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.appendChild(renderNode(state.root));
+    canvas.appendChild(wrap);
+  }
+  function refresh() { renderCanvas(); renderInspector(); refreshXml(); }
+  window.addEventListener("keydown", e => {
+    if ((e.key === "Delete" || e.key === "Backspace") && state.selected && document.activeElement.tagName !== "INPUT" && document.activeElement !== xmlBox) {
+      const n = state.selected, parent = findParent(n, state.root, null);
+      if (parent) { parent.children = parent.children.filter(c => c !== n); state.selected = parent; refresh(); }
+    }
+  });
+  canvas.addEventListener("click", () => { state.selected = null; refresh(); });
+  $("btn-sample").addEventListener("click", () => { state.root = makeDemo(); state.selected = state.root; refresh(); });
+  $("btn-copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(nodeToXml(state.root)); $("btn-copy").textContent = "已复制"; } catch { xmlBox.select(); document.execCommand("copy"); } setTimeout(() => $("btn-copy").textContent = "复制 XML", 1200); });
+  $("btn-save").addEventListener("click", () => {
+    const blob = new Blob([nodeToXml(state.root)], { type: "application/xml" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (state.root.attrs.id || "ui") + ".xml";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $("btn-import").addEventListener("click", () => {
+    const src = prompt("粘贴 XML：", xmlBox.value);
+    if (!src) return;
+    try { state.root = parseXml(src); state.selected = state.root; refresh(); } catch (err) { alert("解析失败: " + err.message); }
+  });
+  state.selected = state.root;
+  renderPalette();
+  refresh();
+}
+</script>
+</body>
+</html>

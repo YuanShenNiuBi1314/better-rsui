@@ -1,0 +1,12 @@
+const fs = require("fs"), vm = require("vm");
+const dir = process.argv[2];
+const html = fs.readFileSync(dir + "/tools/xml-editor/index.html", "utf8");
+const m = html.match(/<script>([\s\S]*)<\/script>/);
+const ctx = { console };
+vm.createContext(ctx);
+vm.runInContext(m[1] + "\n;globalThis.__api = { makeDemo, nodeToXml, parseXml };", ctx);
+const xml = ctx.__api.nodeToXml(ctx.__api.makeDemo());
+fs.writeFileSync(dir + "/showcase/pages/studio.xml", xml);
+const round = ctx.__api.nodeToXml(ctx.__api.parseXml(xml));
+console.log("bytes=" + xml.length + " roundtrip=" + (round === xml));
+console.log(xml.split("\n").slice(0, 16).join("\n"));

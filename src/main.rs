@@ -22,17 +22,13 @@ fn bundle(source: &std::path::Path, out: &std::path::Path, name: Option<&str>) -
         source: error,
     })?;
 
-    let is_xaml = source
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("xaml"));
-    let ui_file = if is_xaml { "ui.xaml" } else { "ui.xml" };
-    let constructor = if is_xaml { "from_xaml" } else { "from_xml" };
-
-    std::fs::copy(source, out.join("src").join(ui_file)).map_err(|error| {
-        better_rsui::Error::Io {
-            path: source.to_path_buf(),
-            source: error,
-        }
+    // Ahead-of-time: the XML is compiled to plain Rust now, so the released
+    // binary carries native data and never parses XML at startup.
+    let compiled = better_rsui::codegen::emit_document(&document);
+    let data_file = out.join("src").join("ui_data.rs");
+    std::fs::write(&data_file, compiled).map_err(|error| better_rsui::Error::Io {
+        path: data_file,
+        source: error,
     })?;
 
     std::fs::write(
@@ -85,11 +81,13 @@ fn bundle(source: &std::path::Path, out: &std::path::Path, name: Option<&str>) -
              //! The XML is compiled into this binary: the release executable is a\n\
              //! single self-contained file with no external assets.\n\
              \n\
+             mod ui_data;\n\
+             \n\
              use better_rsui::{{AppBuilder, Result}};\n\
              {imports}\
              \n\
              fn main() -> Result<()> {{\n\
-             \x20   let app = AppBuilder::{constructor}(include_str!(\"{ui_file}\"))?;\n\
+             \x20   let app = AppBuilder::from_document(ui_data::document());\n\
              {wiring}\
              \x20   app.launch()\n\
              }}\n\
@@ -113,10 +111,9 @@ fn bundle(source: &std::path::Path, out: &std::path::Path, name: Option<&str>) -
     })?;
 
     println!(
-        "bundled: {}\n  crate:  {}\n  ui:     src/{} (compiled in)\n\nnext:\n  cd {}\n  cargo build --release\n  ./target/release/{crate_name}",
+        "bundled: {}\n  crate:  {}\n  ui:     src/ui_data.rs (compiled Rust, AOT)\n\nnext:\n  cd {}\n  cargo build --release\n  ./target/release/{crate_name}",
         source.display(),
         crate_name,
-        ui_file,
         out.display()
     );
     Ok(())
@@ -265,6 +262,44 @@ fn run() -> Result<()> {
             }
             bundle(std::path::Path::new(&path), &out, name.as_deref())
         }
+        Some("compile") => {
+            let path = arguments.next().unwrap_or_else(|| {
+                eprintln!("usage: better-rsui compile <ui.xml> [-o <out.rs>]");
+                std::process::exit(2);
+            });
+            let mut output: Option<std::path::PathBuf> = None;
+            while let Some(flag) = arguments.next() {
+                match flag.as_str() {
+                    "-o" | "--out" => {
+                        output =
+                            Some(std::path::PathBuf::from(arguments.next().unwrap_or_else(|| {
+                                eprintln!("-o expects a file path");
+                                std::process::exit(2);
+                            })));
+                    }
+                    other => {
+                        eprintln!("unknown option `{other}`");
+                        std::process::exit(2);
+                    }
+                }
+            }
+            let compiled = better_rsui::codegen::compile_file(&path)?;
+            match output {
+                Some(file) => {
+                    std::fs::write(&file, &compiled).map_err(|error| better_rsui::Error::Io {
+                        path: file.clone(),
+                        source: error,
+                    })?;
+                    println!(
+                        "compiled: {path} -> {} ({} bytes of Rust)",
+                        file.display(),
+                        compiled.len()
+                    );
+                }
+                None => print!("{compiled}"),
+            }
+            Ok(())
+        }
         Some("demo") => better_rsui::demo::run(),
         Some("--version" | "-V") => {
             println!("better-rsui {}", env!("CARGO_PKG_VERSION"));
@@ -277,6 +312,8 @@ fn run() -> Result<()> {
                  better-rsui demo           Run the animated dashboard\n  \
                  better-rsui check <file>   Validate XML without opening a window\n  \
                  better-rsui run <file>     Run XML with hot reload\n  \
+                 better-rsui compile <f>    Compile XML to Rust source (AOT)\n  \
+                 better-rsui bundle <f>     Generate a self-contained app crate\n  \
                  better-rsui run <file> --size 900x600\n  \
                             Override the XML window size\n  \
                  better-rsui --version     Print the version"

@@ -1,6 +1,6 @@
 [package]
 name = "showcase"
-version = "0.1.0-nt"
+version = "0.2.0-nt"
 edition = "2024"
 publish = false
 

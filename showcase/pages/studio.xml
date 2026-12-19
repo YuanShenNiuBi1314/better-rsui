@@ -1,0 +1,75 @@
+<Page id="studio" title="工作室 · 拖拽编辑器生成">
+  <Column spacing="14">
+    <Card padding="20">
+      <Grid columns="*,320" gap="18">
+        <Column spacing="8">
+          <Text class="tag">BETTER-RSUI 0.2.0 · 拖拽即所得编辑器导出</Text>
+          <Text class="h1">工作室 Studio</Text>
+          <Text class="h2" wrap="true">这个页面不是手写 XML：它由 tools/xml-editor 拖出来、自动生成标记，再原样编进产物。</Text>
+          <Row spacing="8" height="36">
+            <Button variant="primary" on_click="toast:Studio|已保存工作区">保存工作区</Button>
+            <Button class="ghost" on_click="nav:home">回到首页</Button>
+          </Row>
+        </Column>
+        <Column spacing="8">
+          <Text class="tag">当前负载</Text>
+          <Slider id="studio-load" bind="load" min="0" max="100" decimals="0" text="%" />
+          <Progress value="{{load}}" />
+        </Column>
+      </Grid>
+    </Card>
+    <Grid columns="*,*,*" gap="12">
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">01 · 卡片</Text>
+          <Text strong="true" font_size="15">圆角柔光</Text>
+          <Text class="h2" wrap="true">Card + padding，没有硬边框</Text>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">02 · 表单</Text>
+          <Text strong="true" font_size="15">双向绑定</Text>
+          <Text class="h2" wrap="true">TextInput 绑 query，Slider 绑 load</Text>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="6">
+          <Text class="tag">03 · 进度</Text>
+          <Text strong="true" font_size="15">状态驱动</Text>
+          <Text class="h2" wrap="true">进度条随滑块实时变化</Text>
+        </Column>
+      </Card>
+    </Grid>
+    <Grid columns="380,*" gap="12">
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="10">
+          <Text strong="true" font_size="15">过滤器</Text>
+          <TextInput id="studio-query" bind="query" placeholder="输入关键字…" />
+          <Checkbox bind="auto_apply">更改后自动应用</Checkbox>
+          <Slider id="studio-priority" bind="load" min="0" max="100" decimals="0" text="%" />
+          <Separator />
+          <Row spacing="8" height="34">
+            <Button class="ghost" on_click="toast:已应用|筛选条件已生效">应用</Button>
+            <Button class="ghost" on_click="increment:clicks">计数 +1</Button>
+          </Row>
+        </Column>
+      </Card>
+      <Card background="#ffffff0e" border="true">
+        <Column spacing="8">
+          <Text class="tag">组件清单</Text>
+          <Row spacing="8">
+            <Chip background="surface">Text</Chip>
+            <Chip background="surface">Card</Chip>
+            <Chip background="surface">Grid</Chip>
+            <Chip background="surface">Slider</Chip>
+            <Chip background="surface">TextInput</Chip>
+          </Row>
+          <Text class="h2" wrap="true">把左边控件拖进任意容器，松手处自动插入；右侧属性面板改什么，XML 与预览同步变化。</Text>
+          <Spacer height="4" />
+          <Text class="muted">提示：拖动时出现蓝色高亮，选中节点后按 Delete 删除。</Text>
+        </Column>
+      </Card>
+    </Grid>
+  </Column>
+</Page>

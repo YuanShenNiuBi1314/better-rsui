@@ -2,7 +2,7 @@
 edition = "2024"
 rust-version = "1.95"
 name = "better-rsui"
-version = "0.1.0-nt"
+version = "0.2.0-nt"
 authors = ["Beijing Academy ZiYi Zhang"]
 build = false
 exclude = [
@@ -158,9 +158,6 @@ optional = true
 version = "0.18"
 optional = true
 
-[dependencies.roxmltree]
-version = "0.21.2"
-
 [dependencies.tray-icon]
 version = "0.19"
 optional = true
@@ -190,6 +187,11 @@ version = "0.6"
 [dev-dependencies.tempfile]
 version = "3.23"
 
+# Only used by the benchmark test in `src/xmlp.rs` (ours vs roxmltree).
+# Not part of the library build.
+[dev-dependencies.roxmltree]
+version = "0.21.2"
+
 [lints.clippy]
 module_name_repetitions = "allow"
 
@@ -203,7 +205,7 @@ priority = -1
 
 [lints.rust]
 missing_docs = "warn"
-unsafe_code = "forbid"
+unsafe_code = "deny"
 
 [profile.release]
 lto = "thin"

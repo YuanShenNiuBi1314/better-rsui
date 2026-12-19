@@ -36,7 +36,7 @@ impl Document {
                 "DOCTYPE and ENTITY declarations are disabled",
             ));
         }
-        let parsed = roxmltree::Document::parse(xaml).map_err(|error| {
+        let parsed = crate::xmlp::Document::parse(xaml).map_err(|error| {
             let position = error.pos();
             Error::Xml {
                 source_name: source_name.clone(),
@@ -72,14 +72,14 @@ impl Document {
     }
 }
 
-fn line_of(element: roxmltree::Node<'_, '_>, document: &roxmltree::Document<'_>) -> usize {
+fn line_of(element: crate::xmlp::Node<'_, '_>, document: &crate::xmlp::Document<'_>) -> usize {
     document.text_pos_at(element.range().start).row as usize
 }
 
 #[allow(clippy::too_many_lines)]
 fn translate(
-    element: roxmltree::Node<'_, '_>,
-    document: &roxmltree::Document<'_>,
+    element: crate::xmlp::Node<'_, '_>,
+    document: &crate::xmlp::Document<'_>,
     source_name: &str,
     warnings: &mut Vec<String>,
     is_root: bool,
@@ -143,7 +143,7 @@ fn translate(
 
     let text = element
         .children()
-        .filter(roxmltree::Node::is_text)
+        .filter(crate::xmlp::Node::is_text)
         .filter_map(|node| node.text())
         .collect::<Vec<_>>()
         .join("")
@@ -151,7 +151,7 @@ fn translate(
         .to_owned();
 
     let mut children = Vec::new();
-    for child in element.children().filter(roxmltree::Node::is_element) {
+    for child in element.children().filter(crate::xmlp::Node::is_element) {
         let child_tag = child.tag_name().name();
         // Property elements such as Grid.RowDefinitions configure the parent.
         if child_tag.contains('.') {
@@ -371,8 +371,8 @@ fn map_attribute(
 fn apply_property_element(
     attributes: &mut BTreeMap<String, String>,
     tag: &str,
-    element: roxmltree::Node<'_, '_>,
-    document: &roxmltree::Document<'_>,
+    element: crate::xmlp::Node<'_, '_>,
+    document: &crate::xmlp::Document<'_>,
     source_name: &str,
     warnings: &mut Vec<String>,
 ) -> Result<()> {
@@ -385,7 +385,7 @@ fn apply_property_element(
                 "rows"
             };
             let mut tracks = Vec::new();
-            for definition in element.children().filter(roxmltree::Node::is_element) {
+            for definition in element.children().filter(crate::xmlp::Node::is_element) {
                 let name = definition.tag_name().name();
                 if !matches!(name, "ColumnDefinition" | "RowDefinition") {
                     continue;

@@ -1,5 +1,5 @@
 #![doc = include_str!("../README.md")]
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 /// Easing functions, transition presets and warped-layer transitions.
 pub mod animation;
@@ -53,6 +53,7 @@ pub mod window_events;
 pub mod window_fx;
 mod xaml;
 mod xml;
+mod xmlp;
 
 #[cfg(feature = "native")]
 #[doc(hidden)]
@@ -77,7 +78,9 @@ pub use theme::{Color, Contrast, Theme, ThemeMode};
 #[cfg(feature = "native")]
 pub use window_events::{WindowEvent, WindowEvents};
 pub use window_fx::Backdrop;
-pub use xml::{Document, Node, NodeKind, Selector, StyleRule};
+pub use xml::{Document, Node, NodeKind, PseudoState, Selector, StyleRule};
+pub mod codegen;
+pub mod dynamic;
 
 /// Re-export of the native framework for advanced integrations.
 #[cfg(feature = "native")]

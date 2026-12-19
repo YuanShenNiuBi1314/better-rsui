@@ -3,7 +3,7 @@
 **用 XML / XAML 写 Rust 桌面程序 —— 像写网页一样简单，跑起来是原生。**
 **Native Rust desktop GUI in declarative XML / XAML — web-like authoring, native speed.**
 
-`0.1.0-nt` · 作者 / Author: **Beijing Academy ZiYi Zhang** · License: MIT OR Apache-2.0
+`0.2.0-nt` · 作者 / Author: **Beijing Academy ZiYi Zhang** · License: MIT OR Apache-2.0
 
 [中文](#中文) · [English](#english) · [XML 参考](docs/XML.md) · [XAML 参考](docs/XAML.md) · [架构](docs/ARCHITECTURE.md) · [与 egui 对比](docs/EGUI-VS-BETTER-RSUI.md) · [基准](docs/BENCHMARKS.md)
 
@@ -12,6 +12,16 @@
 ---
 
 ## 中文
+
+### 0.2.0-nt 新增
+
+- **自研 XML 解析器（零依赖）**：`src/xmlp.rs`，单遍字节扫描、扁平数组 + 索引链表存节点、支持命名空间绑定与位置报错；`roxmltree` 已从依赖中移除（只作为基准测试的 dev-dependency）。同机 release 基准约 **2.2× 快于 roxmltree**。
+- **XML 编译进产物（AOT）**：`better-rsui compile ui.xml -o ui_data.rs` 把 XML 编成纯 Rust 源码，`bundle` 也已切到这条路，运行时不再解析 XML。
+- **通用样式表复用**：`<Styles src="theme.xml" />` 可引用外部样式文件（相对当前文档目录），多页面/组件共用一套 `<Style>`。
+- **动态页面双轨制**：`better_rsui::dynamic` 提供二进制快照 `encode`/`decode`、生成零依赖 cdylib 源码 `cdylib_source`、`compile_to_library`（调 `rustc` 编成 `.dll`）与 `load_library`（Win32 `LoadLibraryW`/`GetProcAddress` 加载）。测试覆盖“XML → dll → 加载解码 == 解释结果”。
+- **拖拽即所得编辑器**：`tools/xml-editor/index.html` 单文件即可打开（左控件栏、中画布、右属性面板、XML 实时预览/导入/保存），`showcase/pages/studio.xml` 即由它的模型导出。
+
+> 说明：本轮**没有**完成“去 egui 的自研渲染内核”重写，`renderer.rs`/`runtime.rs` 仍基于 `eframe/egui`（渲染走 `wgpu`）。
 
 ### 这是什么
 
@@ -232,6 +242,16 @@ MIT OR Apache-2.0 © Beijing Academy ZiYi Zhang
 ---
 
 ## English
+
+### New in 0.2.0-nt
+
+- **Own zero-dependency XML parser** (`src/xmlp.rs`): single-pass byte scanner, flat node/attribute arrays with index-linked children, namespace bindings and line/column errors. `roxmltree` is gone from the dependency list (kept only as a dev-dependency for the benchmark): about **2.2× faster** in release on this machine.
+- **Ahead-of-time compilation**: `better-rsui compile ui.xml -o ui_data.rs` emits plain Rust, and `bundle` now uses it — no XML parsing at runtime.
+- **Reusable stylesheets**: `<Styles src="theme.xml" />` pulls in an external rule file relative to the document.
+- **Dynamic pages, two tracks**: `better_rsui::dynamic` provides snapshot `encode`/`decode`, dependency-free cdylib source generation, `compile_to_library` (drives `rustc`) and `load_library` (Win32 `LoadLibraryW`/`GetProcAddress`). Tested end-to-end: XML → dll → decoded document equals the interpreted one.
+- **Drag-and-drop XML editor**: single-file `tools/xml-editor/index.html`; `showcase/pages/studio.xml` was exported from its model.
+
+> Note: the plan to replace `eframe/egui` with a self-written renderer core was **not** completed this round; `renderer.rs`/`runtime.rs` still sit on `egui` with `wgpu` underneath.
 
 ### What is better-rsui?
 
