@@ -1,0 +1,498 @@
+//! 2D painter on wgpu: instanced SDF rounded rectangles + textured glyph quads.
+#![allow(unsafe_code)]
+
+use crate::engine::text::GlyphAtlas;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct RectInstance {
+    rect: [f32; 4],
+    color: [f32; 4],
+    params: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct TextInstance {
+    rect: [f32; 4],
+    uv: [f32; 4],
+    color: [f32; 4],
+}
+
+const GLSL_RECTS: &str = r#"
+struct Globals { screen: vec4<f32> };
+
+@group(0) @binding(0) var<uniform> globals: Globals;
+
+struct RectIn {
+    @location(0) rect: vec4<f32>,
+    @location(1) color: vec4<f32>,
+    @location(2) params: vec4<f32>,
+};
+
+struct RectOut {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) color: vec4<f32>,
+    @location(1) local: vec2<f32>,
+    @location(2) size: vec2<f32>,
+    @location(3) params: vec4<f32>,
+};
+
+@vertex
+fn vs_rect(@builtin(vertex_index) vi: u32, inst: RectIn) -> RectOut {
+    var corners = array<vec2<f32>, 6>(
+        vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+        vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
+    );
+    let c = corners[vi];
+    let pad = 1.0;
+    let p = inst.rect.xy - vec2<f32>(pad) + c * (inst.rect.zw + vec2<f32>(2.0 * pad));
+    var out: RectOut;
+    out.pos = vec4<f32>(p.x / globals.screen.x * 2.0 - 1.0, 1.0 - p.y / globals.screen.y * 2.0, 0.0, 1.0);
+    out.color = inst.color;
+    out.local = p - inst.rect.xy + vec2<f32>(pad);
+    out.size = inst.rect.zw + vec2<f32>(2.0 * pad);
+    out.params = inst.params;
+    return out;
+}
+
+fn sd_round_box(p: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
+    let q = abs(p) - half + vec2<f32>(r);
+    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+@fragment
+fn fs_rect(in: RectOut) -> @location(0) vec4<f32> {
+    let half = in.size * 0.5;
+    let center = in.local - half;
+    let radius = clamp(in.params.x, 0.0, min(half.x, half.y));
+    let d = sd_round_box(center, half, radius);
+    let aa = 1.0 - smoothstep(-0.5, 0.5, d);
+    let border = in.params.y;
+    var alpha = aa;
+    if (border > 0.0) {
+        let inner = sd_round_box(center, max(half - vec2<f32>(border), vec2<f32>(0.0)), max(radius - border, 0.0));
+        let ring = 1.0 - smoothstep(-0.5, 0.5, inner);
+        alpha = aa * (1.0 - ring);
+    }
+    return vec4<f32>(in.color.rgb, in.color.a * alpha);
+}
+"#;
+
+const GLSL_TEXT: &str = r#"
+struct Globals { screen: vec4<f32> };
+
+@group(0) @binding(0) var<uniform> globals: Globals;
+@group(0) @binding(1) var atlas: texture_2d<f32>;
+@group(0) @binding(2) var atlas_sampler: sampler;
+
+struct TextIn {
+    @location(0) rect: vec4<f32>,
+    @location(1) uv: vec4<f32>,
+    @location(2) color: vec4<f32>,
+};
+
+struct TextOut {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+};
+
+@vertex
+fn vs_text(@builtin(vertex_index) vi: u32, inst: TextIn) -> TextOut {
+    var corners = array<vec2<f32>, 6>(
+        vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+        vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
+    );
+    let c = corners[vi];
+    let p = inst.rect.xy + c * inst.rect.zw;
+    var out: TextOut;
+    out.pos = vec4<f32>(p.x / globals.screen.x * 2.0 - 1.0, 1.0 - p.y / globals.screen.y * 2.0, 0.0, 1.0);
+    out.uv = vec2<f32>(inst.uv.x + c.x * inst.uv.z, inst.uv.y + c.y * inst.uv.w);
+    out.color = inst.color;
+    return out;
+}
+
+@fragment
+fn fs_text(in: TextOut) -> @location(0) vec4<f32> {
+    let coverage = textureSample(atlas, atlas_sampler, in.uv).r;
+    return vec4<f32>(in.color.rgb, in.color.a * coverage);
+}
+"#;
+
+fn instance_layout() -> wgpu::VertexBufferLayout<'static> {
+    const ATTRS: [wgpu::VertexAttribute; 3] = [
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 0,
+            shader_location: 0,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 16,
+            shader_location: 1,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 32,
+            shader_location: 2,
+        },
+    ];
+    wgpu::VertexBufferLayout {
+        array_stride: 48,
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes: &ATTRS,
+    }
+}
+
+/// Draw list recorder; call `begin`, issue draws, then `finish` inside a frame.
+pub struct Painter {
+    rect_pipeline: wgpu::RenderPipeline,
+    text_pipeline: wgpu::RenderPipeline,
+    globals: wgpu::Buffer,
+    rect_bind: wgpu::BindGroup,
+    text_bind: wgpu::BindGroup,
+    rects: Vec<RectInstance>,
+    texts: Vec<TextInstance>,
+    pub atlas: GlyphAtlas,
+    width: f32,
+    height: f32,
+}
+
+impl Painter {
+    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+        let globals = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("rsui-globals"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let uniform_entry = wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        };
+        let rect_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("rsui-rect-layout"),
+            entries: &[uniform_entry],
+        });
+        let text_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("rsui-text-layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let atlas = GlyphAtlas::new(device);
+        let rect_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("rsui-rect-bind"),
+            layout: &rect_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: globals.as_entire_binding(),
+            }],
+        });
+        let text_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("rsui-text-bind"),
+            layout: &text_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: globals.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&atlas.view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&atlas.sampler),
+                },
+            ],
+        });
+        let rect_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("rsui-rect-pipeline-layout"),
+            bind_group_layouts: &[Some(&rect_layout)],
+            immediate_size: 0,
+        });
+        let text_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("rsui-text-pipeline-layout"),
+            bind_group_layouts: &[Some(&text_layout)],
+            immediate_size: 0,
+        });
+        let rect_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("rsui-rect-shader"),
+            source: wgpu::ShaderSource::Wgsl(GLSL_RECTS.into()),
+        });
+        let text_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("rsui-text-shader"),
+            source: wgpu::ShaderSource::Wgsl(GLSL_TEXT.into()),
+        });
+        let rect_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("rsui-rect-pipeline"),
+            layout: Some(&rect_pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &rect_module,
+                entry_point: Some("vs_rect"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[Some(instance_layout())],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &rect_module,
+                entry_point: Some("fs_rect"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let text_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("rsui-text-pipeline"),
+            layout: Some(&text_pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &text_module,
+                entry_point: Some("vs_text"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[Some(instance_layout())],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &text_module,
+                entry_point: Some("fs_text"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        Self {
+            rect_pipeline,
+            text_pipeline,
+            globals,
+            rect_bind,
+            text_bind,
+            rects: Vec::with_capacity(1024),
+            texts: Vec::with_capacity(1024),
+            atlas,
+            width: 1.0,
+            height: 1.0,
+        }
+    }
+
+    /// Starts a frame with the given logical screen size.
+    pub fn begin(&mut self, queue: &wgpu::Queue, width: f32, height: f32) {
+        self.width = width.max(1.0);
+        self.height = height.max(1.0);
+        self.rects.clear();
+        self.texts.clear();
+        let globals = [self.width, self.height, 0.0, 0.0];
+        let mut bytes = [0u8; 16];
+        for (index, value) in globals.iter().enumerate() {
+            bytes[index * 4..index * 4 + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        queue.write_buffer(&self.globals, 0, &bytes);
+    }
+
+    /// Filled rounded rectangle (`radius` in px).
+    pub fn rect(&mut self, x: f32, y: f32, width: f32, height: f32, radius: f32, color: [f32; 4]) {
+        if width <= 0.0 || height <= 0.0 || color[3] <= 0.0 {
+            return;
+        }
+        self.rects.push(RectInstance {
+            rect: [x, y, width, height],
+            color,
+            params: [radius, 0.0, 0.0, 0.0],
+        });
+    }
+
+    /// Reserves a rect slot that can be filled after its children are laid out
+    /// (used by cards, whose height is known only after laying out children).
+    pub fn reserve(&mut self) -> usize {
+        self.rects.push(RectInstance {
+            rect: [0.0; 4],
+            color: [0.0; 4],
+            params: [0.0; 4],
+        });
+        self.rects.len() - 1
+    }
+
+    /// Fills (or replaces) a previously reserved rect slot.
+    pub fn fill_reserved(
+        &mut self,
+        slot: usize,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        radius: f32,
+        color: [f32; 4],
+    ) {
+        if let Some(instance) = self.rects.get_mut(slot) {
+            *instance = RectInstance {
+                rect: [x, y, width, height],
+                color,
+                params: [radius, 0.0, 0.0, 0.0],
+            };
+        }
+    }
+
+    /// Outlined rounded rectangle (`border` in px).
+    pub fn stroke(&mut self, x: f32, y: f32, width: f32, height: f32, radius: f32, border: f32, color: [f32; 4]) {
+        if width <= 0.0 || height <= 0.0 || color[3] <= 0.0 {
+            return;
+        }
+        self.rects.push(RectInstance {
+            rect: [x, y, width, height],
+            color,
+            params: [radius, border, 0.0, 0.0],
+        });
+    }
+
+    /// Width of `text` in pixels (rasterises missing glyphs on demand).
+    pub fn text_width(&mut self, text: &str, px: u32, bold: bool) -> f32 {
+        for character in text.chars() {
+            self.atlas.glyph(character, px, bold);
+        }
+        self.atlas.measure(text, px, bold)
+    }
+
+    /// Draws one line of text with its top-left corner at `(x, y)`.
+    pub fn text(&mut self, x: f32, y: f32, text: &str, px: u32, bold: bool, color: [f32; 4]) {
+        let size = (px as f32 * 1.5).ceil();
+        let mut pen_x = x;
+        for character in text.chars() {
+            let Some(glyph) = self.atlas.glyph(character, px, bold) else {
+                pen_x += px as f32 * 0.56;
+                continue;
+            };
+            if glyph.width > 0 {
+                let inv = 1.0 / crate::engine::text::ATLAS_SIZE as f32;
+                self.texts.push(TextInstance {
+                    rect: [pen_x - 1.0, y, glyph.width as f32, size],
+                    uv: [
+                        glyph.x as f32 * inv,
+                        glyph.y as f32 * inv,
+                        glyph.width as f32 * inv,
+                        glyph.height as f32 * inv,
+                    ],
+                    color,
+                });
+            }
+            pen_x += glyph.advance;
+        }
+    }
+
+    /// Uploads the atlas, records the passes and submits them to `view`.
+    pub fn finish(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, view: &wgpu::TextureView, clear: [f64; 4]) {
+        self.atlas.sync(queue);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("rsui-frame"),
+        });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("rsui-pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                            r: clear[0],
+                            g: clear[1],
+                            b: clear[2],
+                            a: clear[3],
+                        }),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            if !self.rects.is_empty() {
+                // SAFETY: RectInstance is repr(C) POD; values are f32-only.
+                let bytes = unsafe {
+                    std::slice::from_raw_parts(
+                        self.rects.as_ptr().cast::<u8>(),
+                        self.rects.len() * std::mem::size_of::<RectInstance>(),
+                    )
+                };
+                let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("rsui-rect-instances"),
+                    size: bytes.len() as u64,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                queue.write_buffer(&buffer, 0, bytes);
+                pass.set_pipeline(&self.rect_pipeline);
+                pass.set_bind_group(0, &self.rect_bind, &[]);
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(0..6, 0..self.rects.len() as u32);
+            }
+            if !self.texts.is_empty() {
+                // SAFETY: TextInstance is repr(C) POD; values are f32-only.
+                let bytes = unsafe {
+                    std::slice::from_raw_parts(
+                        self.texts.as_ptr().cast::<u8>(),
+                        self.texts.len() * std::mem::size_of::<TextInstance>(),
+                    )
+                };
+                let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("rsui-text-instances"),
+                    size: bytes.len() as u64,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                queue.write_buffer(&buffer, 0, bytes);
+                pass.set_pipeline(&self.text_pipeline);
+                pass.set_bind_group(0, &self.text_bind, &[]);
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(0..6, 0..self.texts.len() as u32);
+            }
+        }
+        queue.submit(Some(encoder.finish()));
+    }
+}

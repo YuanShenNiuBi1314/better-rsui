@@ -80,6 +80,10 @@ pub use window_events::{WindowEvent, WindowEvents};
 pub use window_fx::Backdrop;
 pub use xml::{Document, Node, NodeKind, PseudoState, Selector, StyleRule};
 pub mod codegen;
+
+/// Self-written native core (Win32 window + wgpu painter + GDI text).
+#[cfg(all(windows, feature = "engine"))]
+pub mod engine;
 pub mod dynamic;
 
 /// Re-export of the native framework for advanced integrations.

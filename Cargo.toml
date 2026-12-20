@@ -46,8 +46,10 @@ rustdoc-args = [
 ]
 
 [features]
+engine = ["dep:wgpu"]
 default = [
     "native",
+    "engine",
     "hot-reload",
     "images",
     "system",
@@ -181,6 +183,10 @@ optional = true
 version = "0.8"
 optional = true
 
+[dependencies.wgpu]
+version = "30.0"
+optional = true
+
 [dependencies.raw-window-handle]
 version = "0.6"
 
@@ -211,3 +217,8 @@ unsafe_code = "deny"
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
+
+[[bin]]
+name = "rsui-core"
+path = "examples/core_demo.rs"
+required-features = ["engine"]

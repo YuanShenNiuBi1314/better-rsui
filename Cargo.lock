@@ -187,6 +187,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tray-icon",
+ "wgpu",
  "window-vibrancy",
 ]
 

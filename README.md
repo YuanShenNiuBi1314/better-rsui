@@ -21,7 +21,7 @@
 - **动态页面双轨制**：`better_rsui::dynamic` 提供二进制快照 `encode`/`decode`、生成零依赖 cdylib 源码 `cdylib_source`、`compile_to_library`（调 `rustc` 编成 `.dll`）与 `load_library`（Win32 `LoadLibraryW`/`GetProcAddress` 加载）。测试覆盖“XML → dll → 加载解码 == 解释结果”。
 - **拖拽即所得编辑器**：`tools/xml-editor/index.html` 单文件即可打开（左控件栏、中画布、右属性面板、XML 实时预览/导入/保存），`showcase/pages/studio.xml` 即由它的模型导出。
 
-> 说明：本轮**没有**完成“去 egui 的自研渲染内核”重写，`renderer.rs`/`runtime.rs` 仍基于 `eframe/egui`（渲染走 `wgpu`）。
+- **自研原生内核（v0，实验性，`engine` feature）**：`src/engine/` 不再经过 egui / eframe / winit —— 手写 Win32 窗口与消息泵、wgpu 30 surface（raw-window-handle）、自研 2D 实例化渲染器（圆角矩形 + 环形描边 SDF）、GDI 字形图集、声明式布局（Column/Row/Card/Grid/Text/Button/Chip/Slider/Progress/TextInput/Checkbox，`{{var}}` 绑定与 `on_click` 动作）。`cargo run --release --no-default-features --features engine --bin rsui-core` 直接用该内核渲染拖拽编辑器导出的 `showcase/pages/studio.xml`（见 `docs/engine-v0.png`）。同机实测（1180×780、约 1.1 ms CPU/帧、关垂直同步约 670 fps），合成鼠标点击可触发按钮动作与 toast。**注意：** 这是并行的新内核，`renderer.rs`/`runtime.rs` 的完整运行时（背景、插件、转场、主题等）目前仍基于 `eframe/egui`，尚未迁移到这层内核。
 
 ### 这是什么
 
@@ -251,7 +251,7 @@ MIT OR Apache-2.0 © Beijing Academy ZiYi Zhang
 - **Dynamic pages, two tracks**: `better_rsui::dynamic` provides snapshot `encode`/`decode`, dependency-free cdylib source generation, `compile_to_library` (drives `rustc`) and `load_library` (Win32 `LoadLibraryW`/`GetProcAddress`). Tested end-to-end: XML → dll → decoded document equals the interpreted one.
 - **Drag-and-drop XML editor**: single-file `tools/xml-editor/index.html`; `showcase/pages/studio.xml` was exported from its model.
 
-> Note: the plan to replace `eframe/egui` with a self-written renderer core was **not** completed this round; `renderer.rs`/`runtime.rs` still sit on `egui` with `wgpu` underneath.
+- **Self-written native core (v0, experimental, `engine` feature)**: `src/engine/` bypasses egui / eframe / winit entirely — hand-written Win32 window + message pump, wgpu 30 surface via raw-window-handle, own instanced 2D painter (rounded rects + ring-stroke SDF), GDI glyph atlas, and a declarative layout pass (Column/Row/Card/Grid/Text/Button/Chip/Slider/Progress/TextInput/Checkbox with `{{var}}` bindings and `on_click` actions). `cargo run --release --no-default-features --features engine --bin rsui-core` renders the editor-exported `showcase/pages/studio.xml` straight through this core (`docs/engine-v0.png`). Measured on the dev machine (1180×780, ~1.1 ms CPU/frame, ~670 fps without vsync); synthetic mouse clicks fire button actions and the toast overlay. **Note:** this is a parallel new core — the full runtime features (backgrounds, plugins, transitions, themes) in `renderer.rs`/`runtime.rs` still ride on `eframe/egui` and have not been migrated yet.
 
 ### What is better-rsui?
 

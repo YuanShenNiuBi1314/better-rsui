@@ -19,6 +19,16 @@
   `tools/xml-editor/export_demo.js` (exports its model to XML in Node).
 - New showcase page `studio` (`showcase/pages/studio.xml`, 54 nodes) exported
   from the editor model.
+- **Self-written native core (v0)** under `src/engine/` behind the new `engine`
+  feature: `window.rs` (raw Win32 window + message pump, DPI-aware, capture only
+  on physical button press), `gpu.rs` (wgpu 30 surface from raw HWND, tiny
+  `block_on` executor), `text.rs` (GDI glyph atlas, 1024² R8Unorm), `painter.rs`
+  (instanced SDF rounded rects / strokes + textured text, wgpu 30 API),
+  `layout.rs` (declarative layout and `{{var}}` / `on_click` actions).
+  Example binary `rsui-core` (`examples/core_demo.rs`) renders `studio.xml`
+  without egui/eframe/winit: ~1.1 ms CPU per frame at 1180×780, ~670 fps
+  without vsync; synthetic clicks verified (`hovers`, `clicks`, toast).
+  Screenshot: `docs/engine-v0.png`.
 
 ### Changed
 
