@@ -68,6 +68,12 @@ fn fs_rect(in: RectOut) -> @location(0) vec4<f32> {
     let radius = clamp(in.params.x, 0.0, min(half.x, half.y));
     let d = sd_round_box(center, half, radius);
     let aa = 1.0 - smoothstep(-0.5, 0.5, d);
+    if (in.params.z > 0.5) {
+        // Soft radial glow: alpha falls off smoothly to zero at the edge.
+        let d = length(center) / max(half.x, 1.0);
+        let falloff = 1.0 - smoothstep(0.0, 1.0, d);
+        return vec4<f32>(in.color.rgb, in.color.a * falloff * falloff);
+    }
     let border = in.params.y;
     var alpha = aa;
     if (border > 0.0) {
@@ -155,6 +161,10 @@ pub struct Painter {
     rects: Vec<RectInstance>,
     texts: Vec<TextInstance>,
     pub atlas: GlyphAtlas,
+    /// Optional thin outline drawn behind every glyph (auto high-contrast).
+    pub outline: Option<[f32; 4]>,
+    /// Global alpha multiplier applied to every primitive pushed this frame.
+    pub alpha: f32,
     width: f32,
     height: f32,
 }
@@ -316,6 +326,8 @@ impl Painter {
             rects: Vec::with_capacity(1024),
             texts: Vec::with_capacity(1024),
             atlas,
+            outline: None,
+            alpha: 1.0,
             width: 1.0,
             height: 1.0,
         }
@@ -335,11 +347,17 @@ impl Painter {
         queue.write_buffer(&self.globals, 0, &bytes);
     }
 
+    /// Applies the frame's global alpha to a colour.
+    fn tint(&self, color: [f32; 4]) -> [f32; 4] {
+        [color[0], color[1], color[2], color[3] * self.alpha]
+    }
+
     /// Filled rounded rectangle (`radius` in px).
     pub fn rect(&mut self, x: f32, y: f32, width: f32, height: f32, radius: f32, color: [f32; 4]) {
-        if width <= 0.0 || height <= 0.0 || color[3] <= 0.0 {
+        if width <= 0.0 || height <= 0.0 || color[3] * self.alpha <= 0.0 {
             return;
         }
+        let color = self.tint(color);
         self.rects.push(RectInstance {
             rect: [x, y, width, height],
             color,
@@ -347,6 +365,18 @@ impl Painter {
         });
     }
 
+    /// Soft radial glow with smooth falloff to transparent at `radius`.
+    pub fn glow(&mut self, cx: f32, cy: f32, radius: f32, color: [f32; 4]) {
+        if radius <= 0.0 || color[3] * self.alpha <= 0.0 {
+            return;
+        }
+        let color = self.tint(color);
+        self.rects.push(RectInstance {
+            rect: [cx - radius, cy - radius, radius * 2.0, radius * 2.0],
+            color,
+            params: [radius, 0.0, 1.0, 0.0],
+        });
+    }
     /// Reserves a rect slot that can be filled after its children are laid out
     /// (used by cards, whose height is known only after laying out children).
     pub fn reserve(&mut self) -> usize {
@@ -369,6 +399,7 @@ impl Painter {
         radius: f32,
         color: [f32; 4],
     ) {
+        let color = self.tint(color);
         if let Some(instance) = self.rects.get_mut(slot) {
             *instance = RectInstance {
                 rect: [x, y, width, height],
@@ -380,9 +411,10 @@ impl Painter {
 
     /// Outlined rounded rectangle (`border` in px).
     pub fn stroke(&mut self, x: f32, y: f32, width: f32, height: f32, radius: f32, border: f32, color: [f32; 4]) {
-        if width <= 0.0 || height <= 0.0 || color[3] <= 0.0 {
+        if width <= 0.0 || height <= 0.0 || color[3] * self.alpha <= 0.0 {
             return;
         }
+        let color = self.tint(color);
         self.rects.push(RectInstance {
             rect: [x, y, width, height],
             color,
@@ -398,8 +430,8 @@ impl Painter {
         self.atlas.measure(text, px, bold)
     }
 
-    /// Draws one line of text with its top-left corner at `(x, y)`.
-    pub fn text(&mut self, x: f32, y: f32, text: &str, px: u32, bold: bool, color: [f32; 4]) {
+    /// Pushes one line of glyph quads with top-left at `(x, y)`.
+    fn push_text(&mut self, x: f32, y: f32, text: &str, px: u32, bold: bool, color: [f32; 4]) {
         let size = (px as f32 * 1.5).ceil();
         let mut pen_x = x;
         for character in text.chars() {
@@ -422,6 +454,40 @@ impl Painter {
             }
             pen_x += glyph.advance;
         }
+    }
+
+    /// Draws one line of text with its top-left corner at `(x, y)`.
+    /// When `self.outline` is set, a thin inverse-coloured outline is drawn
+    /// underneath the glyphs first (auto high-contrast mode).
+    pub fn text(&mut self, x: f32, y: f32, text: &str, px: u32, bold: bool, color: [f32; 4]) {
+        if self.outline.is_some() {
+            // Outline is always the inverse of the text lightness so light text
+            // gets a dark halo and dark text a light halo, whatever the background.
+            let stroke = (px as f32 * 0.06).clamp(0.9, 1.9);
+            let diagonal = stroke * 0.72;
+            let luma = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2];
+            let outline = if luma > 0.5 {
+                [0.02, 0.03, 0.06, 0.72]
+            } else {
+                [1.0, 0.99, 0.96, 0.72]
+            };
+            let outline = self.tint(outline);
+            let offsets = [
+                (-stroke, 0.0),
+                (stroke, 0.0),
+                (0.0, -stroke),
+                (0.0, stroke),
+                (-diagonal, -diagonal),
+                (diagonal, -diagonal),
+                (-diagonal, diagonal),
+                (diagonal, diagonal),
+            ];
+            for (dx, dy) in offsets {
+                self.push_text(x + dx, y + dy, text, px, bold, outline);
+            }
+        }
+        let color = self.tint(color);
+        self.push_text(x, y, text, px, bold, color);
     }
 
     /// Uploads the atlas, records the passes and submits them to `view`.

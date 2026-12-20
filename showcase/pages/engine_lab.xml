@@ -1,0 +1,40 @@
+<Page id="engine-lab" title="内核实验室">
+  <Column spacing="12">
+    <Card padding="20" border="true">
+      <Column spacing="8">
+        <Text class="tag">BETTER-RSUI 0.2.0 · 自研内核 v0.2 · 无 egui / winit</Text>
+        <Text class="h1">内核实验室 Engine Lab</Text>
+        <Text class="h2" wrap="true">这个页面全部由自研内核绘制：Win32 窗口、wgpu 30 实例化渲染器、GDI 字形图集、声明式布局。切换主题、背景、页面都走同一套 XML 动作。</Text>
+        <Row spacing="8" height="36">
+          <Button variant="primary" on_click="theme:toggle">切换深浅色</Button>
+          <Button class="ghost" on_click="bg:next">切换背景</Button>
+          <Button class="ghost" on_click="nav:studio">打开工作室</Button>
+          <Button class="ghost" on_click="nav:theme">主题页面</Button>
+        </Row>
+      </Column>
+    </Card>
+    <Grid columns="*,*,*" gap="12">
+      <Card border="true">
+        <Column spacing="8">
+          <Text class="tag">01 · 滑块绑定</Text>
+          <Slider bind="load" min="0" max="100" />
+          <Progress value="{{load}}" />
+        </Column>
+      </Card>
+      <Card border="true">
+        <Column spacing="8">
+          <Text class="tag">02 · 计数</Text>
+          <Text class="h1">{{clicks}}</Text>
+          <Button variant="primary" on_click="increment:clicks">点我 +1</Button>
+        </Column>
+      </Card>
+      <Card border="true">
+        <Column spacing="8">
+          <Text class="tag">03 · 通知</Text>
+          <Text class="h2" wrap="true">toast 带淡出动画，2.6 秒后自动消失。</Text>
+          <Button class="ghost" on_click="toast:内核|这是一条自研内核绘制的通知">弹通知</Button>
+        </Column>
+      </Card>
+    </Grid>
+  </Column>
+</Page>

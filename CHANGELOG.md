@@ -29,6 +29,15 @@
   without egui/eframe/winit: ~1.1 ms CPU per frame at 1180×780, ~670 fps
   without vsync; synthetic clicks verified (`hovers`, `clicks`, toast).
   Screenshot: `docs/engine-v0.png`.
+- **Engine runtime v0.2 (migration layer 1)**: `engine::app::EngineApp` host
+  (page registry, nav transitions, event loop, frame stats, overlay hook);
+  `engine::bg` with three procedural animated backgrounds (soft radial glows:
+  aurora / plain / dusk); layout palette with built-in dark/light theme,
+  `theme:toggle|light|dark`, `bg:next`, `nav:<page>`, fading toast; painter
+  soft-glow shader path, global alpha, auto inverse-lightness text outline;
+  `showcase/pages/engine_lab.xml`; six showcase pages embedded in `rsui-core`;
+  screenshots `docs/engine-v0.2-*.png`. Verified: 9 synthetic clicks,
+  1 navigation, light/dark switch, 3 backgrounds, ~1.0–1.2 ms CPU/frame.
 
 ### Changed
 

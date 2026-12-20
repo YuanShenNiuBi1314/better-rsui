@@ -1,22 +1,37 @@
-//! Basic declarative layout + painting directly on the self-written painter.
-//! It understands the core widget set of a page (Column/Row/Card/Grid/Text/
-//! Button/Chip/Slider/Progress/TextInput/Checkbox/Separator/Spacer/Scroll)
-//! and resolves `{{var}}` bindings plus declarative `on_click` actions.
+//! Declarative layout + painting on the self-written painter, with built-in
+//! dark/light palette, `{{var}}` bindings and declarative `on_click` actions
+//! (`increment:key`, `set:key=value`, `toast:title|body`, `nav:page`,
+//! `theme:toggle`, `bg:next`, …).
 #![allow(unsafe_code)]
 
 use crate::engine::painter::Painter;
 use crate::{Node, NodeKind};
 use std::collections::HashMap;
 
-/// Mutable UI state owned by the engine loop.
+/// Mutable UI state owned by the engine loop (cheap to clone per frame).
+#[derive(Clone, Debug)]
 pub struct UiState {
     pub vars: HashMap<String, String>,
     pub mouse: (f32, f32),
     /// Mouse went down and no widget consumed the click yet.
     pub pressed: bool,
+    pub wheel: f32,
     pub toast: Option<String>,
+    /// Animation clock at which the toast disappears.
+    pub toast_until: f32,
+    /// Page requested by a `nav:<name>` action; consumed by the app host.
+    pub nav: Option<String>,
+    /// Seconds since the app started.
+    pub time: f32,
+    /// Built-in dark/light mode (toggled by `theme:toggle`).
+    pub dark: bool,
+    /// Automatic inverse thin outline behind all text (on by default).
+    pub auto_contrast: bool,
+    /// Background variant: 0 aurora, 1 plain, 2 dusk (`bg:next` cycles).
+    pub bg_variant: u8,
     pub hovers: u32,
     pub clicks: u32,
+    pub transitions: u32,
 }
 
 impl Default for UiState {
@@ -30,9 +45,17 @@ impl Default for UiState {
             vars,
             mouse: (-1.0, -1.0),
             pressed: false,
+            wheel: 0.0,
             toast: None,
+            toast_until: 0.0,
+            nav: None,
+            time: 0.0,
+            dark: true,
+            auto_contrast: true,
+            bg_variant: 0,
             hovers: 0,
             clicks: 0,
+            transitions: 0,
         }
     }
 }
@@ -46,7 +69,67 @@ fn rgba(r: u8, g: u8, b: u8, a: u8) -> [f32; 4] {
     ]
 }
 
-/// Named palette colours and `#rrggbb[aa]` literals.
+/// Theme palette selected from [`UiState::dark`].
+struct Palette {
+    text: [f32; 4],
+    muted: [f32; 4],
+    accent: [f32; 4],
+    accent_hover: [f32; 4],
+    accent2: [f32; 4],
+    line: [f32; 4],
+    card: [f32; 4],
+    card_border: [f32; 4],
+    ghost: [f32; 4],
+    ghost_hover: [f32; 4],
+    track: [f32; 4],
+    input_bg: [f32; 4],
+    knob: [f32; 4],
+    on_accent: [f32; 4],
+    chip_bg: [f32; 4],
+}
+
+fn palette(state: &UiState) -> Palette {
+    if state.dark {
+        Palette {
+            text: rgba(232, 238, 252, 255),
+            muted: rgba(156, 170, 198, 255),
+            accent: rgba(91, 157, 255, 255),
+            accent_hover: rgba(124, 178, 255, 255),
+            accent2: rgba(61, 219, 160, 255),
+            line: rgba(52, 66, 98, 255),
+            card: rgba(255, 255, 255, 18),
+            card_border: rgba(255, 255, 255, 34),
+            ghost: rgba(255, 255, 255, 16),
+            ghost_hover: rgba(255, 255, 255, 40),
+            track: rgba(42, 53, 80, 255),
+            input_bg: rgba(10, 15, 26, 255),
+            knob: rgba(232, 238, 252, 255),
+            on_accent: rgba(8, 16, 32, 255),
+            chip_bg: rgba(91, 157, 255, 66),
+        }
+    } else {
+        Palette {
+            text: rgba(20, 28, 48, 255),
+            muted: rgba(84, 98, 128, 255),
+            accent: rgba(37, 110, 230, 255),
+            accent_hover: rgba(60, 130, 245, 255),
+            accent2: rgba(16, 158, 114, 255),
+            line: rgba(180, 194, 220, 255),
+            card: rgba(255, 255, 255, 150),
+            card_border: rgba(120, 140, 180, 72),
+            ghost: rgba(20, 40, 90, 16),
+            ghost_hover: rgba(20, 40, 90, 36),
+            track: rgba(196, 208, 230, 255),
+            input_bg: rgba(255, 255, 255, 225),
+            knob: rgba(255, 255, 255, 255),
+            on_accent: rgba(255, 255, 255, 255),
+            chip_bg: rgba(37, 110, 230, 48),
+        }
+    }
+}
+
+/// Named palette colours and `#rrggbb[aa]` literals. Named colours follow the
+/// active dark/light theme; hex literals stay literal.
 pub fn color(spec: &str) -> Option<[f32; 4]> {
     let hex = spec.strip_prefix('#');
     if let Some(hex) = hex {
@@ -71,19 +154,13 @@ pub fn color(spec: &str) -> Option<[f32; 4]> {
         "accent" => rgba(91, 157, 255, 255),
         "accent2" => rgba(61, 219, 160, 255),
         "surface" => rgba(255, 255, 255, 28),
-        "muted" => rgba(139, 154, 184, 255),
+        "muted" => rgba(156, 170, 198, 255),
         "text" => rgba(232, 238, 252, 255),
         "danger" => rgba(255, 107, 122, 255),
         "transparent" | "none" => rgba(0, 0, 0, 0),
         _ => return None,
     })
 }
-
-const TEXT_COLOR: [f32; 4] = [0.91, 0.933, 0.988, 1.0];
-const MUTED: [f32; 4] = [0.545, 0.604, 0.722, 1.0];
-const ACCENT: [f32; 4] = [0.357, 0.616, 1.0, 1.0];
-const ACCENT2: [f32; 4] = [0.239, 0.859, 0.627, 1.0];
-const LINE: [f32; 4] = [0.165, 0.208, 0.314, 1.0];
 
 fn attr<'n>(node: &'n Node, key: &str) -> Option<&'n str> {
     node.attributes.get(key).map(String::as_str)
@@ -123,7 +200,12 @@ fn resolve(text: &str, state: &UiState) -> String {
     out
 }
 
-/// Applies declarative actions (`increment:key`, `set:key=value`, `toast:…`).
+fn toast(state: &mut UiState, message: String) {
+    state.toast = Some(message);
+    state.toast_until = state.time + 2.6;
+}
+
+/// Applies declarative actions.
 pub fn fire(state: &mut UiState, action: &str) {
     state.clicks += 1;
     let (verb, rest) = action.split_once(':').unwrap_or((action, ""));
@@ -139,33 +221,54 @@ pub fn fire(state: &mut UiState, action: &str) {
         }
         "toast" => {
             let message = rest.split_once('|').map_or(rest, |(_, body)| body);
-            state.toast = Some(message.to_owned());
+            toast(state, message.to_owned());
         }
         "nav" => {
-            state.toast = Some(format!("导航 → {rest}（自研内核 v0：仅演示动作）"));
+            state.nav = Some(rest.to_owned());
         }
-        "bg" | "theme" | "plugin" => {
-            state.toast = Some(format!("动作：{action}"));
+        "theme" => match rest {
+            "light" => state.dark = false,
+            "dark" => state.dark = true,
+            _ => state.dark = !state.dark,
+        },
+        "bg" => {
+            state.bg_variant = match rest {
+                "next" | "" => (state.bg_variant + 1) % 3,
+                "aurora" => 0,
+                "plain" => 1,
+                "dusk" => 2,
+                _ => state.bg_variant,
+            };
+            let name = match state.bg_variant {
+                0 => "aurora 流光",
+                1 => "plain 纯色",
+                _ => "dusk 暮色",
+            };
+            toast(state, format!("背景 → {name}"));
+        }
+        "plugin" => {
+            toast(state, format!("动作：{action}"));
         }
         _ => {}
     }
 }
 
+fn inside(state: &UiState, x: f32, y: f32, w: f32, h: f32) -> bool {
+    state.mouse.0 >= x && state.mouse.0 <= x + w && state.mouse.1 >= y && state.mouse.1 <= y + h
+}
+
 fn hit(state: &mut UiState, x: f32, y: f32, w: f32, h: f32, action: Option<&str>) -> bool {
-    let inside = state.mouse.0 >= x
-        && state.mouse.0 <= x + w
-        && state.mouse.1 >= y
-        && state.mouse.1 <= y + h;
-    if inside {
+    let is_inside = inside(state, x, y, w, h);
+    if is_inside {
         state.hovers += 1;
-    }
-    if inside && state.pressed {
-        state.pressed = false;
-        if let Some(action) = action {
-            fire(state, action);
+        if state.pressed {
+            state.pressed = false;
+            if let Some(action) = action {
+                fire(state, action);
+            }
         }
     }
-    inside
+    is_inside
 }
 
 /// Lays out and draws `node` at `(x, y)` inside `width`; returns the bottom y.
@@ -179,8 +282,7 @@ pub fn render(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y
         NodeKind::Row => row(painter, state, node, x, y, width),
         NodeKind::Card => card(painter, state, node, x, y, width),
         NodeKind::Grid => grid(painter, state, node, x, y, width),
-        NodeKind::Text => text_node(painter, state, node, x, y, width),
-        NodeKind::Hyperlink => text_node(painter, state, node, x, y, width),
+        NodeKind::Text | NodeKind::Hyperlink => text_node(painter, state, node, x, y, width),
         NodeKind::Button => button(painter, state, node, x, y, width),
         NodeKind::Chip => chip(painter, state, node, x, y),
         NodeKind::Slider => slider(painter, state, node, x, y, width),
@@ -188,7 +290,8 @@ pub fn render(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y
         NodeKind::TextInput | NodeKind::TextArea => input(painter, state, node, x, y, width),
         NodeKind::Checkbox => checkbox(painter, state, node, x, y),
         NodeKind::Separator => {
-            painter.rect(x, y + 5.0, width, 1.0, 0.0, LINE);
+            let line = palette(state).line;
+            painter.rect(x, y + 5.0, width, 1.0, 0.0, line);
             y + 11.0
         }
         NodeKind::Spacer => y + num(node, "height", 8.0),
@@ -268,28 +371,21 @@ fn row(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, 
         } else {
             spec.parse::<f32>().unwrap_or(each_auto)
         };
-        if fixed_height.is_some() {
-            // Centre known-height buttons/chips inside the row band.
-            let child_kind = child.kind;
-            if matches!(child_kind, NodeKind::Button | NodeKind::Chip) {
+        if let Some(band) = fixed_height {
+            if matches!(child.kind, NodeKind::Button | NodeKind::Chip) {
                 let hint = child_height(child, fixed_height);
-                let band = fixed_height.unwrap_or(hint);
                 let offset = ((band - hint) * 0.5).max(0.0);
-                let _ = render_with_origin(painter, state, child, cursor, y + offset, child_width);
+                render(painter, state, child, cursor, y + offset, child_width);
                 bottom = bottom.max(y + band);
                 cursor += child_width + gap;
                 continue;
             }
         }
-        let child_bottom = render_with_origin(painter, state, child, cursor, y, child_width);
+        let child_bottom = render(painter, state, child, cursor, y, child_width);
         bottom = bottom.max(child_bottom);
         cursor += child_width + gap;
     }
     bottom
-}
-
-fn render_with_origin(p: &mut Painter, s: &mut UiState, n: &Node, x: f32, y: f32, w: f32) -> f32 {
-    render(p, s, n, x, y, w)
 }
 
 fn child_height(node: &Node, row_height: Option<f32>) -> f32 {
@@ -301,11 +397,12 @@ fn child_height(node: &Node, row_height: Option<f32>) -> f32 {
 }
 
 fn card(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
+    let pal = palette(state);
     let pad = num(node, "padding", 16.0);
     let radius = num(node, "rounding", 16.0);
     let background = attr(node, "background")
         .and_then(color)
-        .unwrap_or(rgba(255, 255, 255, 14));
+        .unwrap_or(pal.card);
     let border = attr(node, "border").is_some_and(|value| value != "false");
     // Reserve the fill slot before the children so it paints underneath them,
     // then patch in the real height once the children are laid out.
@@ -320,7 +417,7 @@ fn card(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32,
     let bottom = cursor + pad;
     painter.fill_reserved(slot, x, y, width, bottom - y, radius, background);
     if border {
-        painter.stroke(x, y, width, bottom - y, radius, 1.0, rgba(255, 255, 255, 30));
+        painter.stroke(x, y, width, bottom - y, radius, 1.0, pal.card_border);
     }
     bottom
 }
@@ -349,11 +446,7 @@ fn grid(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32,
     cursor_y - gap
 }
 
-fn font_px(node: &Node, default: f32) -> u32 {
-    num(node, "font_size", default).round().clamp(6.0, 160.0) as u32
-}
-
-fn text_style(node: &Node) -> (u32, bool, [f32; 4]) {
+fn text_style(node: &Node, pal: &Palette) -> (u32, bool, [f32; 4]) {
     let default_size = if has_class(node, "h1") {
         30.0
     } else if has_class(node, "tag") {
@@ -363,20 +456,23 @@ fn text_style(node: &Node) -> (u32, bool, [f32; 4]) {
     } else {
         14.0
     };
-    let px = font_px(node, default_size);
-    let bold = attr(node, "strong").is_some_and(|v| v == "true") || has_class(node, "h1") || has_class(node, "title");
+    let px = num(node, "font_size", default_size).round().clamp(6.0, 160.0) as u32;
+    let bold = attr(node, "strong").is_some_and(|v| v == "true")
+        || has_class(node, "h1")
+        || has_class(node, "title");
     let tone = if let Some(spec) = attr(node, "color") {
-        color(spec).unwrap_or(TEXT_COLOR)
+        color(spec).unwrap_or(pal.text)
     } else if has_class(node, "h2") || has_class(node, "tag") || has_class(node, "muted") {
-        MUTED
+        pal.muted
     } else {
-        TEXT_COLOR
+        pal.text
     };
     (px, bold, tone)
 }
 
 fn text_node(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
-    let (px, bold, tone) = text_style(node);
+    let pal = palette(state);
+    let (px, bold, tone) = text_style(node, &pal);
     let content = resolve(&node.text, state);
     if content.is_empty() {
         return y;
@@ -417,8 +513,9 @@ fn text_node(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y:
 }
 
 fn button(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
+    let pal = palette(state);
     let height = num(node, "height", 34.0);
-    let (px, bold, _) = text_style(node);
+    let (px, bold, _) = text_style(node, &pal);
     let label = resolve(&node.text, state);
     let text_w = painter.text_width(&label, px, bold);
     let button_w = attr(node, "width")
@@ -430,45 +527,41 @@ fn button(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f3
     let primary = has_class(node, "primary") || attr(node, "variant") == Some("primary");
     let hovered = hit(state, x, y, button_w, height, attr(node, "on_click"));
     if primary {
-        let base = if hovered { rgba(120, 176, 255, 255) } else { ACCENT };
+        let base = if hovered { pal.accent_hover } else { pal.accent };
         painter.rect(x, y, button_w, height, radius, base);
         let ty = y + (height - px as f32 * 1.5) * 0.5;
-        painter.text(x + (button_w - text_w) * 0.5, ty, &label, px, true, [0.03, 0.06, 0.12, 1.0]);
+        painter.text(x + (button_w - text_w) * 0.5, ty, &label, px, true, pal.on_accent);
     } else if ghost {
-        painter.rect(
-            x,
-            y,
-            button_w,
-            height,
-            radius,
-            if hovered { rgba(255, 255, 255, 34) } else { rgba(255, 255, 255, 16) },
-        );
-        painter.stroke(x, y, button_w, height, radius, 1.0, rgba(255, 255, 255, 40));
+        let fill = if hovered { pal.ghost_hover } else { pal.ghost };
+        painter.rect(x, y, button_w, height, radius, fill);
+        painter.stroke(x, y, button_w, height, radius, 1.0, pal.card_border);
         let ty = y + (height - px as f32 * 1.5) * 0.5;
-        painter.text(x + (button_w - text_w) * 0.5, ty, &label, px, bold, TEXT_COLOR);
+        painter.text(x + (button_w - text_w) * 0.5, ty, &label, px, bold, pal.text);
     } else {
-        painter.rect(x, y, button_w, height, radius, ACCENT);
+        painter.rect(x, y, button_w, height, radius, pal.accent);
         let ty = y + (height - px as f32 * 1.5) * 0.5;
-        painter.text(x + (button_w - text_w) * 0.5, ty, &label, px, true, [0.03, 0.06, 0.12, 1.0]);
+        painter.text(x + (button_w - text_w) * 0.5, ty, &label, px, true, pal.on_accent);
     }
     y + height
 }
 
 fn chip(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32) -> f32 {
+    let pal = palette(state);
     let label = resolve(&node.text, state);
-    let (px, bold, tone) = text_style(node);
+    let (px, bold, tone) = text_style(node, &pal);
     let text_w = painter.text_width(&label, px, bold);
     let chip_w = text_w + 20.0;
     let height = 24.0;
     let background = attr(node, "background")
         .and_then(color)
-        .map_or(rgba(91, 157, 255, 60), |color| [color[0], color[1], color[2], 0.28]);
+        .map_or(pal.chip_bg, |color| [color[0], color[1], color[2], 0.28]);
     painter.rect(x, y, chip_w, height, 12.0, background);
     painter.text(x + 10.0, y + (height - px as f32 * 1.5) * 0.5, &label, px, bold, tone);
     y + height
 }
 
 fn slider(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
+    let pal = palette(state);
     let min = num(node, "min", 0.0);
     let max = num(node, "max", 100.0);
     let bind = attr(node, "bind").unwrap_or("load").to_owned();
@@ -480,78 +573,102 @@ fn slider(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f3
     let height = 30.0;
     let track_y = y + height * 0.5 - 4.0;
     let knob_x = x + 8.0 + (width - 16.0) * ((value - min) / (max - min).max(0.001)).clamp(0.0, 1.0);
-    let inside = state.mouse.0 >= x && state.mouse.0 <= x + width && state.mouse.1 >= y && state.mouse.1 <= y + height;
-    if inside && state.pressed {
+    let is_inside = inside(state, x, y, width, height);
+    if is_inside {
+        state.hovers += 1;
+    }
+    if is_inside && state.pressed {
         let fraction = ((state.mouse.0 - x - 8.0) / (width - 16.0).max(1.0)).clamp(0.0, 1.0);
         let new_value = min + fraction * (max - min);
         state.vars.insert(bind, format!("{new_value:.0}"));
         state.pressed = false;
     }
-    painter.rect(x + 8.0, track_y, width - 16.0, 8.0, 4.0, rgba(42, 53, 80, 255));
-    painter.rect(x + 8.0, track_y, (knob_x - x - 8.0).max(0.0), 8.0, 4.0, ACCENT);
-    painter.rect(knob_x - 9.0, y + height * 0.5 - 9.0, 18.0, 18.0, 9.0, rgba(232, 238, 252, 255));
+    painter.rect(x + 8.0, track_y, width - 16.0, 8.0, 4.0, pal.track);
+    painter.rect(x + 8.0, track_y, (knob_x - x - 8.0).max(0.0), 8.0, 4.0, pal.accent);
+    painter.rect(knob_x - 9.0, y + height * 0.5 - 9.0, 18.0, 18.0, 9.0, pal.knob);
     y + height
 }
 
 fn progress(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
+    let pal = palette(state);
     let raw = attr(node, "value").unwrap_or("0");
     let resolved = resolve(raw, state);
     let value: f32 = resolved.trim().parse().unwrap_or(0.0);
     let fraction = if value > 1.0 { value / 100.0 } else { value };
     let height = 10.0;
-    painter.rect(x, y + 4.0, width, 8.0, 4.0, rgba(42, 53, 80, 255));
-    painter.rect(x, y + 4.0, width * fraction.clamp(0.0, 1.0), 8.0, 4.0, ACCENT2);
+    painter.rect(x, y + 4.0, width, 8.0, 4.0, pal.track);
+    painter.rect(
+        x,
+        y + 4.0,
+        width * fraction.clamp(0.0, 1.0),
+        8.0,
+        4.0,
+        pal.accent2,
+    );
     y + height + 4.0
 }
 
 fn input(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
+    let pal = palette(state);
     let height = 36.0;
     let bind = attr(node, "bind").unwrap_or("query").to_owned();
     let value = state.vars.get(&bind).cloned().unwrap_or_default();
     let focused = hit(state, x, y, width, height, None);
-    painter.rect(x, y, width, height, 10.0, rgba(10, 15, 26, 255));
-    painter.stroke(x, y, width, height, 10.0, 1.0, if focused { ACCENT } else { LINE });
+    painter.rect(x, y, width, height, 10.0, pal.input_bg);
+    painter.stroke(x, y, width, height, 10.0, 1.0, if focused { pal.accent } else { pal.line });
     if value.is_empty() {
         let placeholder = attr(node, "placeholder").unwrap_or("");
-        painter.text(x + 10.0, y + (height - 21.0) * 0.5, placeholder, 14, false, MUTED);
+        painter.text(x + 10.0, y + (height - 21.0) * 0.5, placeholder, 14, false, pal.muted);
     } else {
-        painter.text(x + 10.0, y + (height - 21.0) * 0.5, &value, 14, false, TEXT_COLOR);
+        painter.text(x + 10.0, y + (height - 21.0) * 0.5, &value, 14, false, pal.text);
     }
     y + height
 }
 
 fn checkbox(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32) -> f32 {
+    let pal = palette(state);
     let height = 26.0;
     let bind = attr(node, "bind").unwrap_or("auto_apply").to_owned();
     let checked = state.vars.get(&bind).map_or(true, |v| v == "true" || v == "1");
-    let inside = state.mouse.0 >= x && state.mouse.0 <= x + 220.0 && state.mouse.1 >= y && state.mouse.1 <= y + height;
-    if inside {
+    let is_inside = inside(state, x, y, 220.0, height);
+    if is_inside {
         state.hovers += 1;
     }
-    if inside && state.pressed {
+    if is_inside && state.pressed {
         state.pressed = false;
         let next = if checked { "false" } else { "true" };
         state.vars.insert(bind, next.to_owned());
     }
-    painter.rect(x, y + 3.0, 18.0, 18.0, 5.0, if checked { ACCENT } else { rgba(10, 15, 26, 255) });
+    painter.rect(x, y + 3.0, 18.0, 18.0, 5.0, if checked { pal.accent } else { pal.input_bg });
     if checked {
-        painter.rect(x + 3.5, y + 6.5, 11.0, 11.0, 3.0, rgba(8, 16, 32, 255));
+        painter.rect(x + 3.5, y + 6.5, 11.0, 11.0, 3.0, pal.on_accent);
     }
     let label = resolve(&node.text, state);
-    painter.text(x + 26.0, y + (height - 21.0) * 0.5, &label, 14, false, TEXT_COLOR);
+    painter.text(x + 26.0, y + (height - 21.0) * 0.5, &label, 14, false, pal.text);
     y + height
 }
 
-/// Paints transient overlays (toast) on top of the page.
+/// Paints transient overlays (toast) on top of the page, fading out near the end.
 pub fn overlay(painter: &mut Painter, state: &mut UiState, width: f32, height: f32) {
-    if let Some(message) = state.toast.clone() {
-        let px = 14u32;
-        let text_w = painter.text_width(&message, px, false);
-        let box_w = (text_w + 44.0).min(width - 40.0);
-        let x = (width - box_w) * 0.5;
-        let y = height - 64.0;
-        painter.rect(x, y, box_w, 40.0, 12.0, rgba(20, 32, 58, 235));
-        painter.stroke(x, y, box_w, 40.0, 12.0, 1.0, rgba(91, 157, 255, 160));
-        painter.text(x + 22.0, y + 9.5, &message, px, false, TEXT_COLOR);
+    let Some(message) = state.toast.clone() else {
+        return;
+    };
+    let remaining = state.toast_until - state.time;
+    if remaining <= 0.0 {
+        state.toast = None;
+        return;
     }
+    let pal = palette(state);
+    let fade = (remaining / 0.35).clamp(0.0, 1.0);
+    let px = 14u32;
+    let previous_alpha = painter.alpha;
+    painter.alpha = previous_alpha * fade;
+    let text_w = painter.text_width(&message, px, false);
+    let box_w = (text_w + 44.0).min(width - 40.0);
+    let x = (width - box_w) * 0.5;
+    let y = height - 64.0;
+    painter.rect(x, y, box_w, 40.0, 12.0, pal.card);
+    painter.stroke(x, y, box_w, 40.0, 12.0, 1.0, pal.accent);
+    painter.text(x + 22.0, y + 9.5, &message, px, false, pal.text);
+    painter.alpha = previous_alpha;
 }
