@@ -1,12 +1,44 @@
 //! Glyph rasterisation through GDI into a single-channel atlas texture.
-//! Each glyph is rendered once per (char, pixel size, bold) and cached.
+//! Each glyph is rendered once per (char, pixel size, bold) and cached in a
+//! packed-key hash map with a fast integer hasher (hot path: one probe per
+//! glyph per frame).
 #![allow(unsafe_code)]
 
 use std::collections::HashMap;
 use std::ffi::c_void;
+use std::hash::{BuildHasherDefault, Hasher};
 
 pub const ATLAS_SIZE: u32 = 1024;
-const PAD: u32 = 1;
+/// Margin (in texels) kept around every glyph cell so the GPU outline pass can
+/// sample a couple of texels outside the cell without touching a neighbour.
+const PAD: u32 = 3;
+
+#[derive(Default, Clone, Copy)]
+struct FastHasher(u64);
+
+impl Hasher for FastHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    #[inline]
+    fn write_u32(&mut self, value: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(value)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type FastMap<V> = HashMap<u32, V, BuildHasherDefault<FastHasher>>;
+
+#[inline]
+fn glyph_key(character: char, px: u32, bold: bool) -> u32 {
+    ((character as u32) << 16) | ((px & 0xFF) << 1) | u32::from(bold)
+}
 
 #[repr(C)]
 struct BitmapInfoHeader {
@@ -101,7 +133,7 @@ pub struct GlyphAtlas {
     pub texture: wgpu::Texture,
     pub view: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
-    cache: HashMap<(char, u32, bool), Glyph>,
+    cache: FastMap<Glyph>,
     shelf_x: u32,
     shelf_y: u32,
     shelf_height: u32,
@@ -164,7 +196,7 @@ impl GlyphAtlas {
                 texture,
                 view,
                 sampler,
-                cache: HashMap::new(),
+                cache: FastMap::default(),
                 shelf_x: 0,
                 shelf_y: 0,
                 shelf_height: 0,
@@ -182,44 +214,49 @@ impl GlyphAtlas {
         self.dirty = true;
     }
 
-    /// Allocates a cell `(x, y)` of `width x height` using shelf packing.
+    /// Allocates a cell `(x, y)` of `width x height` using shelf packing,
+    /// leaving `PAD` clear texels on every side.
     fn allocate(&mut self, width: u32, height: u32) -> Option<(u32, u32)> {
-        if width + PAD * 2 > ATLAS_SIZE || height + PAD * 2 > ATLAS_SIZE {
+        let cell_w = width + PAD * 2;
+        let cell_h = height + PAD * 2;
+        if cell_w > ATLAS_SIZE || cell_h > ATLAS_SIZE {
             return None;
         }
-        if self.shelf_x + width + PAD > ATLAS_SIZE {
+        if self.shelf_x + cell_w > ATLAS_SIZE {
             self.shelf_x = 0;
             self.shelf_y += self.shelf_height;
             self.shelf_height = 0;
         }
-        if self.shelf_y + height + PAD > ATLAS_SIZE {
+        if self.shelf_y + cell_h > ATLAS_SIZE {
             self.clear();
         }
-        let (x, y) = (self.shelf_x, self.shelf_y);
-        self.shelf_x += width + PAD;
-        self.shelf_height = self.shelf_height.max(height + PAD);
+        let (x, y) = (self.shelf_x + PAD, self.shelf_y + PAD);
+        self.shelf_x += cell_w;
+        self.shelf_height = self.shelf_height.max(cell_h);
         Some((x, y))
     }
 
     /// Returns the cached glyph, rasterising it on first use.
+    #[inline]
     pub fn glyph(&mut self, character: char, px: u32, bold: bool) -> Option<Glyph> {
-        let key = (character, px, bold);
-        if let Some(glyph) = self.cache.get(&key) {
-            return Some(*glyph);
-        }
         if (character as u32) >= 0x1_0000 {
             return None; // non-BMP glyphs are not used by the built-in pages
         }
         let px = px.clamp(6, 160);
+        let key = glyph_key(character, px, bold);
+        if let Some(glyph) = self.cache.get(&key) {
+            return Some(*glyph);
+        }
         let line_height = ((px as f32) * 1.5).ceil() as u32;
         // SAFETY: rasterize only touches GDI handles owned by this atlas.
         unsafe {
-            self.rasterize(character, px, bold, line_height);
+            self.rasterize(character, px, bold, line_height, key);
         }
         self.cache.get(&key).copied()
     }
+
     /// Measures the advance and rasterises one BMP character into the atlas.
-    unsafe fn rasterize(&mut self, character: char, px: u32, bold: bool, line_height: u32) -> bool {
+    unsafe fn rasterize(&mut self, character: char, px: u32, bold: bool, line_height: u32, key: u32) -> bool {
         let face: Vec<u16> = "Microsoft YaHei UI\0".encode_utf16().collect();
         // SAFETY: GDI calls with owned, live handles; DIB pointer valid for the atlas lifetime.
         unsafe {
@@ -244,13 +281,13 @@ impl GlyphAtlas {
             let mut size = SizeI { cx: 0, cy: 0 };
             GetTextExtentPoint32W(self.dc, wide.as_ptr(), 1, &mut size);
             let advance = size.cx.max(0) as u32;
-            let cell_w = (advance + 4).min(ATLAS_SIZE - 2);
-            let cell_h = line_height.min(ATLAS_SIZE - 2);
+            let cell_w = (advance + 4).min(ATLAS_SIZE - 2 * PAD - 2);
+            let cell_h = line_height.min(ATLAS_SIZE - 2 * PAD - 2);
             if character == ' ' || advance == 0 {
                 SelectObject(self.dc, old_font);
                 DeleteObject(font);
                 self.cache.insert(
-                    (character, px, bold),
+                    key,
                     Glyph {
                         x: 0,
                         y: 0,
@@ -297,7 +334,7 @@ impl GlyphAtlas {
             SelectObject(self.dc, old_font);
             DeleteObject(font);
             self.cache.insert(
-                (character, px, bold),
+                key,
                 Glyph {
                     x: ax,
                     y: ay,
@@ -311,20 +348,23 @@ impl GlyphAtlas {
         }
     }
 
-    /// Width of a single line in pixels.
+    /// Width of a single line in pixels (cached glyphs only; missing glyphs use
+    /// the fallback advance).
     pub fn measure(&self, text: &str, px: u32, bold: bool) -> f32 {
+        let px = px.clamp(6, 160);
         let mut width = 0.0;
         for character in text.chars() {
-            if let Some(glyph) = self.cache.get(&(character, px, bold)) {
-                width += glyph.advance;
-            } else {
-                // Fallback approximation for glyphs not rasterised yet.
-                width += if character.is_ascii() {
-                    (px as f32) * 0.56
-                } else {
-                    px as f32
-                };
+            if (character as u32) < 0x1_0000 {
+                if let Some(glyph) = self.cache.get(&glyph_key(character, px, bold)) {
+                    width += glyph.advance;
+                    continue;
+                }
             }
+            width += if character.is_ascii() {
+                (px as f32) * 0.56
+            } else {
+                px as f32
+            };
         }
         width
     }

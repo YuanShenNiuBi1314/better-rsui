@@ -6,6 +6,7 @@
 
 use crate::engine::painter::Painter;
 use crate::{Node, NodeKind};
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 /// Mutable UI state owned by the engine loop (cheap to clone per frame).
@@ -167,21 +168,22 @@ fn attr<'n>(node: &'n Node, key: &str) -> Option<&'n str> {
 }
 
 fn num(node: &Node, key: &str, default: f32) -> f32 {
-    attr(node, key)
-        .and_then(|value| value.trim().parse::<f32>().ok())
-        .unwrap_or(default)
+    // `number_attr` keeps a per-node OnceLock cache, so hot numeric attributes
+    // are parsed once instead of every frame.
+    node.number_attr(key).ok().flatten().unwrap_or(default)
 }
 
 fn has_class(node: &Node, class: &str) -> bool {
     attr(node, "class").is_some_and(|classes| classes.split_whitespace().any(|item| item == class))
 }
 
-/// Resolves `{{var}}` placeholders against the live state.
-fn resolve(text: &str, state: &UiState) -> String {
+/// Resolves `{{var}}` placeholders against the live state. Borrows the input
+/// untouched (no allocation) when there is nothing to substitute.
+fn resolve<'a>(text: &'a str, state: &UiState) -> Cow<'a, str> {
     if !text.contains("{{") {
-        return text.to_owned();
+        return Cow::Borrowed(text);
     }
-    let mut out = String::with_capacity(text.len());
+    let mut out = String::with_capacity(text.len() + 16);
     let mut rest = text;
     while let Some(start) = rest.find("{{") {
         out.push_str(&rest[..start]);
@@ -197,7 +199,7 @@ fn resolve(text: &str, state: &UiState) -> String {
         }
     }
     out.push_str(rest);
-    out
+    Cow::Owned(out)
 }
 
 fn toast(state: &mut UiState, message: String) {
@@ -271,6 +273,11 @@ fn hit(state: &mut UiState, x: f32, y: f32, w: f32, h: f32, action: Option<&str>
     is_inside
 }
 
+/// Counts nodes in a subtree (diagnostics / perf reports).
+pub fn node_count(node: &Node) -> usize {
+    1 + node.children.iter().map(node_count).sum::<usize>()
+}
+
 /// Lays out and draws `node` at `(x, y)` inside `width`; returns the bottom y.
 pub fn render(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
     match node.kind {
@@ -310,34 +317,11 @@ fn column(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f3
     cursor
 }
 
-/// Splits a `columns="*,320"` spec into pixel widths for `total`.
-fn track_widths(spec: &str, total: f32, gap: f32, count: usize) -> Vec<f32> {
-    let parts: Vec<&str> = spec.split(',').map(str::trim).filter(|p| !p.is_empty()).collect();
-    if parts.is_empty() {
-        let each = (total - gap * (count as f32 - 1.0)) / count.max(1) as f32;
-        return vec![each.max(40.0); count];
-    }
-    let mut fixed = 0.0;
-    let mut stars = 0.0;
-    for part in &parts {
-        if let Ok(value) = part.parse::<f32>() {
-            fixed += value;
-        } else if part.starts_with('*') {
-            stars += part.get(1..).and_then(|s| s.parse::<f32>().ok()).unwrap_or(1.0);
-        }
-    }
-    let free = (total - fixed - gap * (count as f32 - 1.0)).max(40.0);
-    parts
-        .iter()
-        .map(|part| {
-            if let Ok(value) = part.parse::<f32>() {
-                value
-            } else {
-                let weight = part.get(1..).and_then(|s| s.parse::<f32>().ok()).unwrap_or(1.0);
-                free * weight / stars.max(0.001)
-            }
-        })
-        .collect()
+/// Fixed pixel width declared on a row child, or `None` for an `auto` cell.
+fn fixed_width(node: &Node) -> Option<f32> {
+    attr(node, "width")
+        .filter(|value| !value.is_empty())
+        .and_then(|value| value.parse::<f32>().ok())
 }
 
 fn row(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
@@ -346,31 +330,21 @@ fn row(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, 
     if count == 0 {
         return y;
     }
-    let specs: Vec<String> = node
-        .children
-        .iter()
-        .map(|child| {
-            attr(child, "width")
-                .filter(|value| !value.is_empty())
-                .map_or_else(|| "auto".to_owned(), str::to_owned)
-        })
-        .collect();
-    let auto_count = specs.iter().filter(|s| s.as_str() == "auto").count();
-    let specified: f32 = specs
-        .iter()
-        .filter(|s| s.as_str() != "auto")
-        .filter_map(|s| s.parse::<f32>().ok())
-        .sum();
+    // Two allocation-free passes: first sum fixed widths, then lay out.
+    let mut auto_count = 0usize;
+    let mut specified = 0.0f32;
+    for child in &node.children {
+        match fixed_width(child) {
+            Some(value) => specified += value,
+            None => auto_count += 1,
+        }
+    }
     let each_auto = ((width - specified - gap * (count as f32 - 1.0)) / auto_count.max(1) as f32).max(24.0);
-    let fixed_height = attr(node, "height").and_then(|v| v.parse::<f32>().ok());
+    let fixed_height = node.number_attr("height").ok().flatten();
     let mut cursor = x;
     let mut bottom = y;
-    for (child, spec) in node.children.iter().zip(specs.iter()) {
-        let child_width = if spec == "auto" {
-            each_auto
-        } else {
-            spec.parse::<f32>().unwrap_or(each_auto)
-        };
+    for child in &node.children {
+        let child_width = fixed_width(child).unwrap_or(each_auto);
         if let Some(band) = fixed_height {
             if matches!(child.kind, NodeKind::Button | NodeKind::Chip) {
                 let hint = child_height(child, fixed_height);
@@ -422,6 +396,46 @@ fn card(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32,
     bottom
 }
 
+const MAX_GRID_COLUMNS: usize = 16;
+
+/// Fills `out` with pixel track widths for a `columns="*,320"` spec (parsed
+/// in place, no intermediate collections) and returns the column count.
+fn track_widths(spec: &str, total: f32, gap: f32, count: usize, out: &mut [f32; MAX_GRID_COLUMNS]) -> usize {
+    let mut fixed = 0.0f32;
+    let mut stars = 0.0f32;
+    let mut cols = 0usize;
+    // Pass 1: classify tracks and accumulate totals.
+    for part in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        if cols >= MAX_GRID_COLUMNS {
+            break;
+        }
+        if let Ok(value) = part.parse::<f32>() {
+            fixed += value;
+            out[cols] = value; // temp store fixed width
+            stars += 0.0;
+        } else {
+            let weight = part.strip_prefix('*').and_then(|s| s.parse::<f32>().ok()).unwrap_or(1.0);
+            stars += weight;
+            out[cols] = -weight; // negative marks a star track with its weight
+        }
+        cols += 1;
+    }
+    if cols == 0 {
+        let each = ((total - gap * (count as f32 - 1.0)) / count.max(1) as f32).max(40.0);
+        for slot in out.iter_mut().take(count.min(MAX_GRID_COLUMNS)) {
+            *slot = each;
+        }
+        return count.min(MAX_GRID_COLUMNS);
+    }
+    let free = (total - fixed - gap * (count as f32 - 1.0)).max(40.0);
+    for slot in out.iter_mut().take(cols) {
+        if *slot < 0.0 {
+            *slot = free * (-*slot) / stars.max(0.001);
+        }
+    }
+    cols
+}
+
 fn grid(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
     let gap = num(node, "gap", num(node, "spacing", 10.0));
     let columns = attr(node, "columns").unwrap_or("*");
@@ -430,13 +444,22 @@ fn grid(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32,
         return y;
     }
     let spec_cols = columns.split(',').filter(|p| !p.trim().is_empty()).count().max(1);
-    let widths = track_widths(columns, width, gap, spec_cols);
+    let mut widths = [0.0f32; MAX_GRID_COLUMNS];
+    let tracks = track_widths(columns, width, gap, spec_cols, &mut widths).max(1);
+    let spec_cols = spec_cols.max(1);
     let mut cursor_y = y;
     for chunk in node.children.chunks(spec_cols) {
         let mut cursor_x = x;
         let mut row_bottom = cursor_y;
         for (index, child) in chunk.iter().enumerate() {
-            let cell_w = widths.get(index).copied().unwrap_or(width / spec_cols as f32);
+            let cell_w = if index < tracks {
+                widths[index]
+            } else if tracks > 0 {
+                // Repeat the declared tracks when a row has more cells than tracks.
+                widths[index % tracks]
+            } else {
+                width / spec_cols as f32
+            };
             let bottom = render(painter, state, child, cursor_x, cursor_y, cell_w);
             row_bottom = row_bottom.max(bottom);
             cursor_x += cell_w + gap;
@@ -447,22 +470,34 @@ fn grid(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32,
 }
 
 fn text_style(node: &Node, pal: &Palette) -> (u32, bool, [f32; 4]) {
-    let default_size = if has_class(node, "h1") {
+    // One pass over `class` instead of one scan per class name.
+    let (mut h1, mut h2, mut tag, mut title, mut muted) = (false, false, false, false, false);
+    if let Some(classes) = attr(node, "class") {
+        for item in classes.split_whitespace() {
+            match item {
+                "h1" => h1 = true,
+                "h2" => h2 = true,
+                "tag" => tag = true,
+                "title" => title = true,
+                "muted" => muted = true,
+                _ => {}
+            }
+        }
+    }
+    let default_size = if h1 {
         30.0
-    } else if has_class(node, "tag") {
+    } else if tag {
         11.0
-    } else if has_class(node, "h2") {
+    } else if h2 {
         13.0
     } else {
         14.0
     };
     let px = num(node, "font_size", default_size).round().clamp(6.0, 160.0) as u32;
-    let bold = attr(node, "strong").is_some_and(|v| v == "true")
-        || has_class(node, "h1")
-        || has_class(node, "title");
+    let bold = attr(node, "strong").is_some_and(|v| v == "true") || h1 || title;
     let tone = if let Some(spec) = attr(node, "color") {
         color(spec).unwrap_or(pal.text)
-    } else if has_class(node, "h2") || has_class(node, "tag") || has_class(node, "muted") {
+    } else if h2 || tag || muted {
         pal.muted
     } else {
         pal.text
@@ -495,7 +530,8 @@ fn text_node(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y:
             line_width = 0.0;
             continue;
         }
-        let advance = painter.text_width(&character.to_string(), px, bold);
+        let mut buf = [0u8; 4];
+        let advance = painter.text_width(character.encode_utf8(&mut buf), px, bold);
         if line_width + advance > width && !line.is_empty() {
             painter.text(x, cursor, &line, px, bold, tone);
             cursor += line_height;
@@ -564,10 +600,10 @@ fn slider(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f3
     let pal = palette(state);
     let min = num(node, "min", 0.0);
     let max = num(node, "max", 100.0);
-    let bind = attr(node, "bind").unwrap_or("load").to_owned();
+    let bind = attr(node, "bind").unwrap_or("load");
     let value = state
         .vars
-        .get(&bind)
+        .get(bind)
         .and_then(|v| v.trim().parse::<f32>().ok())
         .unwrap_or(min);
     let height = 30.0;
@@ -580,7 +616,10 @@ fn slider(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f3
     if is_inside && state.pressed {
         let fraction = ((state.mouse.0 - x - 8.0) / (width - 16.0).max(1.0)).clamp(0.0, 1.0);
         let new_value = min + fraction * (max - min);
-        state.vars.insert(bind, format!("{new_value:.0}"));
+        let mut formatted = String::with_capacity(8);
+        use std::fmt::Write as _;
+        let _ = write!(formatted, "{new_value:.0}");
+        state.vars.insert(bind.to_owned(), formatted);
         state.pressed = false;
     }
     painter.rect(x + 8.0, track_y, width - 16.0, 8.0, 4.0, pal.track);
@@ -611,16 +650,16 @@ fn progress(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: 
 fn input(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32, width: f32) -> f32 {
     let pal = palette(state);
     let height = 36.0;
-    let bind = attr(node, "bind").unwrap_or("query").to_owned();
-    let value = state.vars.get(&bind).cloned().unwrap_or_default();
+    let bind = attr(node, "bind").unwrap_or("query");
     let focused = hit(state, x, y, width, height, None);
     painter.rect(x, y, width, height, 10.0, pal.input_bg);
     painter.stroke(x, y, width, height, 10.0, 1.0, if focused { pal.accent } else { pal.line });
+    let value = state.vars.get(bind).map(String::as_str).unwrap_or("");
     if value.is_empty() {
         let placeholder = attr(node, "placeholder").unwrap_or("");
         painter.text(x + 10.0, y + (height - 21.0) * 0.5, placeholder, 14, false, pal.muted);
     } else {
-        painter.text(x + 10.0, y + (height - 21.0) * 0.5, &value, 14, false, pal.text);
+        painter.text(x + 10.0, y + (height - 21.0) * 0.5, value, 14, false, pal.text);
     }
     y + height
 }
@@ -628,8 +667,8 @@ fn input(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32
 fn checkbox(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: f32) -> f32 {
     let pal = palette(state);
     let height = 26.0;
-    let bind = attr(node, "bind").unwrap_or("auto_apply").to_owned();
-    let checked = state.vars.get(&bind).map_or(true, |v| v == "true" || v == "1");
+    let bind = attr(node, "bind").unwrap_or("auto_apply");
+    let checked = state.vars.get(bind).map_or(true, |v| v == "true" || v == "1");
     let is_inside = inside(state, x, y, 220.0, height);
     if is_inside {
         state.hovers += 1;
@@ -637,7 +676,7 @@ fn checkbox(painter: &mut Painter, state: &mut UiState, node: &Node, x: f32, y: 
     if is_inside && state.pressed {
         state.pressed = false;
         let next = if checked { "false" } else { "true" };
-        state.vars.insert(bind, next.to_owned());
+        state.vars.insert(bind.to_owned(), next.to_owned());
     }
     painter.rect(x, y + 3.0, 18.0, 18.0, 5.0, if checked { pal.accent } else { pal.input_bg });
     if checked {

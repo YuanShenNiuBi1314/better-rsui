@@ -22,10 +22,19 @@ const PAGES: [(&str, &str); 6] = [
 ];
 
 fn main() {
-    let Some(mut app) = EngineApp::new("better-rsui · 自研内核 v0.2（无 egui / winit）", 1180, 784) else {
+    // `RSUI_CORE_SIZE=1360x720` overrides the default 1180x784 client size.
+    let (width, height) = std::env::var("RSUI_CORE_SIZE")
+        .ok()
+        .and_then(|spec| {
+            let (w, h) = spec.trim().split_once(['x', 'X'])?;
+            Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?))
+        })
+        .unwrap_or((1180, 784));
+    let Some(mut app) = EngineApp::new("better-rsui · 自研内核 v0.2（无 egui / winit）", width, height) else {
         eprintln!("engine: failed to create window/GPU");
         std::process::exit(1);
     };
+    eprintln!("engine: {}", app.adapter_info());
     for (name, xml) in PAGES {
         if let Err(error) = app.page(name, xml) {
             eprintln!("engine: page `{name}` skipped: {error}");
@@ -52,11 +61,19 @@ fn main() {
     let page_count = app.page_names().len();
     let stats = app.run();
     println!(
-        "engine: pages={page_count} frames={} elapsed_ms={} avg_cpu_frame_ms={:.3} avg_present_ms={:.3} hovers={} clicks={} navigations={}",
+        "engine: pages={page_count} frames={} elapsed_ms={} avg_cpu_frame_ms={:.3} avg_present_ms={:.3} ui_ms={:.3} gpu_ms={:.3} [atlas={:.3} write={:.3} pass={:.3} submit={:.3}] rects={:.0} texts={:.0} hovers={} clicks={} navigations={}",
         stats.frames,
         stats.elapsed_ms,
         stats.avg_cpu_frame_ms,
         stats.avg_present_ms,
+        stats.avg_ui_ms,
+        stats.avg_gpu_ms,
+        stats.avg_atlas_ms,
+        stats.avg_write_ms,
+        stats.avg_pass_ms,
+        stats.avg_submit_ms,
+        stats.avg_rects,
+        stats.avg_texts,
         stats.hovers,
         stats.clicks,
         stats.navigations

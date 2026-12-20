@@ -46,10 +46,40 @@ pub struct Gpu {
 
 impl Gpu {
     /// Creates the surface for `hwnd` and requests a high-performance adapter.
+    ///
+    /// On Windows DX12 is tried first: measured on this machine (Quadro P2000,
+    /// 1700x900, showcase home page) DX12 cuts `queue.submit` from ~0.70 ms to
+    /// ~0.52 ms and whole-process CPU per frame from ~8.0 ms to ~5.1 ms compared
+    /// with the Vulkan backend, with the same adapter. If DX12 cannot provide a
+    /// device we fall back to wgpu's primary backend set.
+    /// `RSUI_ENGINE_BACKEND=vulkan|dx12|gl` pins a backend for benchmarking.
     pub fn new(hwnd: isize, hinstance: isize, width: u32, height: u32) -> Result<Self, String> {
-        let instance = wgpu::Instance::new(
-            wgpu::InstanceDescriptor::new_without_display_handle().with_display_handle(Box::new(WindowsDisplay)),
-        );
+        let candidates: Vec<wgpu::Backends> = if let Ok(spec) = std::env::var("RSUI_ENGINE_BACKEND") {
+            vec![match spec.trim().to_ascii_lowercase().as_str() {
+                "vulkan" | "vk" => wgpu::Backends::VULKAN,
+                "dx12" => wgpu::Backends::DX12,
+                "gl" | "opengl" => wgpu::Backends::GL,
+                _ => wgpu::Backends::PRIMARY,
+            }]
+        } else if cfg!(windows) {
+            vec![wgpu::Backends::DX12, wgpu::Backends::PRIMARY]
+        } else {
+            vec![wgpu::Backends::PRIMARY]
+        };
+        let mut last_error = String::from("no backend available");
+        for backends in candidates {
+            match Self::try_new(hwnd, hinstance, width, height, backends) {
+                Ok(gpu) => return Ok(gpu),
+                Err(error) => last_error = error,
+            }
+        }
+        Err(last_error)
+    }
+
+    fn try_new(hwnd: isize, hinstance: isize, width: u32, height: u32, backends: wgpu::Backends) -> Result<Self, String> {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle().with_display_handle(Box::new(WindowsDisplay));
+        descriptor.backends = backends;
+        let instance = wgpu::Instance::new(descriptor);
         let mut win32 = raw_window_handle::Win32WindowHandle::new(
             std::num::NonZeroIsize::new(hwnd).ok_or("null hwnd")?,
         );
