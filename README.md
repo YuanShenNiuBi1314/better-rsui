@@ -15,7 +15,7 @@
 
 ### 0.2.0-nt 新增
 
-- **自研 XML 解析器（零依赖）**：`src/xmlp.rs`，单遍字节扫描、扁平数组 + 索引链表存节点、支持命名空间绑定与位置报错；`roxmltree` 已从依赖中移除（只作为基准测试的 dev-dependency）。同机 release 基准约 **2.2× 快于 roxmltree**。
+- **自研 XML 解析器（零依赖）**：`src/xmlp.rs`，单遍字节扫描、扁平数组 + 索引链表存节点、支持命名空间绑定与位置报错；`roxmltree` 已从依赖中移除（只作为基准测试的 dev-dependency）。同机 release 基准稳定快于 roxmltree（showcase 小页面语料实测约 1.2–2.2×，随机器负载波动）；解析与行号查询均为线性，8000 行 / 630 KB 文档从 10.6 s 降到 7.7 ms。
 - **XML 编译进产物（AOT）**：`better-rsui compile ui.xml -o ui_data.rs` 把 XML 编成纯 Rust 源码，`bundle` 也已切到这条路，运行时不再解析 XML。
 - **通用样式表复用**：`<Styles src="theme.xml" />` 可引用外部样式文件（相对当前文档目录），多页面/组件共用一套 `<Style>`。
 - **动态页面双轨制**：`better_rsui::dynamic` 提供二进制快照 `encode`/`decode`、生成零依赖 cdylib 源码 `cdylib_source`、`compile_to_library`（调 `rustc` 编成 `.dll`）与 `load_library`（Win32 `LoadLibraryW`/`GetProcAddress` 加载）。测试覆盖“XML → dll → 加载解码 == 解释结果”。
@@ -245,7 +245,7 @@ MIT OR Apache-2.0 © Beijing Academy ZiYi Zhang
 
 ### New in 0.2.0-nt
 
-- **Own zero-dependency XML parser** (`src/xmlp.rs`): single-pass byte scanner, flat node/attribute arrays with index-linked children, namespace bindings and line/column errors. `roxmltree` is gone from the dependency list (kept only as a dev-dependency for the benchmark): about **2.2× faster** in release on this machine.
+- **Own zero-dependency XML parser** (`src/xmlp.rs`): single-pass byte scanner, flat node/attribute arrays with index-linked children, namespace bindings and line/column errors. `roxmltree` is gone from the dependency list (kept only as a dev-dependency for the benchmark): consistently faster than roxmltree in release (about 1.2–2.2x on the small showcase-page corpus, depending on machine load); parsing and line lookup are linear — an 8,000-row / 630 KB document went from 10.6 s to 7.7 ms.
 - **Ahead-of-time compilation**: `better-rsui compile ui.xml -o ui_data.rs` emits plain Rust, and `bundle` now uses it — no XML parsing at runtime.
 - **Reusable stylesheets**: `<Styles src="theme.xml" />` pulls in an external rule file relative to the document.
 - **Dynamic pages, two tracks**: `better_rsui::dynamic` provides snapshot `encode`/`decode`, dependency-free cdylib source generation, `compile_to_library` (drives `rustc`) and `load_library` (Win32 `LoadLibraryW`/`GetProcAddress`). Tested end-to-end: XML → dll → decoded document equals the interpreted one.

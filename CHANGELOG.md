@@ -27,6 +27,10 @@
 - `Node::compiled(...)` public constructor; `NodeKind::parse` public;
   `PseudoState` re-exported.
 
+### Fixed
+
+- **Quadratic line lookup removed**: `text_pos_at` scanned from byte 0 on every call and`n  `convert_node` called it once per node -> O(n²). Now the parser records each node's`n  line in one linear pass (O(1) `Node::line()`) and keeps a line-start offset table`n  so `text_pos_at` is O(log lines). 8 000 rows / 630 KB: 10.6 s -> 7.7 ms (~1370x);`n  scaling 16x input now ~19x time instead of ~256x. Guarded by `parse_scales_linearly`.
+
 ### Not in this release
 
 - Replacing `eframe/egui` with a self-written renderer core (still pending).

@@ -105,6 +105,8 @@ struct RawNode<'a> {
     first_child: u32,
     last_child: u32,
     next_sibling: u32,
+    /// 1-based line, filled in one linear pass after parsing.
+    line: u32,
     data: NodeData<'a>,
 }
 
@@ -115,6 +117,8 @@ pub struct Document<'a> {
     nodes: Vec<RawNode<'a>>,
     attributes: Vec<AttributeData<'a>>,
     namespaces: Vec<Cow<'a, str>>,
+    /// Byte offset of the start of every line (empty for single-line sources).
+    line_starts: Vec<u32>,
     root: u32,
 }
 
@@ -261,6 +265,12 @@ impl<'a, 'd> Node<'a, 'd> {
     #[must_use]
     pub fn range(&self) -> Range<usize> {
         self.raw().start as usize..self.raw().end as usize
+    }
+
+    /// 1-based line number of the node's start, O(1).
+    #[must_use]
+    pub fn line(&self) -> usize {
+        self.raw().line as usize
     }
 }
 
@@ -677,6 +687,7 @@ impl<'a> Parser<'a> {
             first_child: NONE,
             last_child: NONE,
             next_sibling: NONE,
+            line: 0,
             data: NodeData::Element {
                 name,
                 namespace,
@@ -739,6 +750,7 @@ impl<'a> Parser<'a> {
             first_child: NONE,
             last_child: NONE,
             next_sibling: NONE,
+            line: 0,
             data: NodeData::Text(text),
         });
         self.attach(id)
@@ -818,11 +830,37 @@ impl<'a> Document<'a> {
         let Some(root) = parser.root else {
             return Err(parser.error(source.len(), "document has no root element"));
         };
+        // One O(n) pass builds the line index; node starts are strictly
+        // increasing in push order, so assigning lines is a single merge.
+        let mut line_starts = Vec::new();
+        if source.as_bytes().contains(&b'\n') {
+            line_starts.push(0u32);
+            for (index, byte) in source.bytes().enumerate() {
+                if byte == b'\n' {
+                    line_starts.push((index + 1) as u32);
+                }
+            }
+            let mut line_index = 0usize;
+            for raw in &mut parser.nodes {
+                let start = raw.start as usize;
+                while line_index + 1 < line_starts.len()
+                    && line_starts[line_index + 1] as usize <= start
+                {
+                    line_index += 1;
+                }
+                raw.line = line_index as u32 + 1;
+            }
+        } else {
+            for raw in &mut parser.nodes {
+                raw.line = 1;
+            }
+        }
         Ok(Self {
             source,
             nodes: parser.nodes,
             attributes: parser.attributes,
             namespaces: parser.namespaces,
+            line_starts,
             root,
         })
     }
@@ -842,10 +880,28 @@ impl<'a> Document<'a> {
         self.nodes.len()
     }
 
-    /// Computes the 1-based line/column of a byte offset.
+    /// Computes the 1-based line/column of a byte offset in O(log lines + line width).
     #[must_use]
     pub fn text_pos_at(&self, offset: usize) -> Position {
-        position_of(self.source, offset)
+        let mut offset = offset.min(self.source.len());
+        while offset > 0 && !self.source.is_char_boundary(offset) {
+            offset -= 1;
+        }
+        if self.line_starts.is_empty() {
+            let col = self.source[..offset].chars().count() as u32 + 1;
+            return Position { row: 1, col };
+        }
+        // The first line starts at 0, so `partition_point >= 1` always holds.
+        let line_index = self
+            .line_starts
+            .partition_point(|&start| start as usize <= offset)
+            - 1;
+        let line_start = self.line_starts[line_index] as usize;
+        let col = self.source[line_start..offset].chars().count() as u32 + 1;
+        Position {
+            row: line_index as u32 + 1,
+            col,
+        }
     }
 }
 
@@ -1023,5 +1079,51 @@ mod tests {
             theirs.as_secs_f64() / ours.as_secs_f64()
         );
         assert!(ours < theirs, "own parser must be faster than roxmltree");
+    }
+
+    /// Regression guard: parsing and per-node line lookup must scale ~linearly.
+    /// (Before 0.2.0-nt: 500 rows = 40 ms, 8000 rows = 10.6 s -> 264x, pure O(n^2).)
+    #[test]
+    fn parse_scales_linearly() {
+        fn build(rows: usize) -> String {
+            let mut s = String::from("<Ui>\n");
+            for i in 0..rows {
+                s.push_str(&format!(
+                    "  <Row id=\"r{i}\"><Text>row {i}</Text><Button class=\"ghost\">go</Button></Row>\n"
+                ));
+            }
+            s.push_str("</Ui>\n");
+            s
+        }
+        let measure = |rows: usize| -> std::time::Duration {
+            let xml = build(rows);
+            let mut best = std::time::Duration::MAX;
+            for _ in 0..5 {
+                let start = std::time::Instant::now();
+                let doc = Document::parse(&xml).unwrap();
+                let mut acc = doc.text_pos_at(xml.len()).row as usize;
+                for node in &doc.nodes {
+                    assert!(node.line >= 1);
+                    acc += node.line as usize;
+                }
+                for probe in [0usize, xml.len() / 3, xml.len() / 2, xml.len() - 1] {
+                    acc += doc.text_pos_at(probe).row as usize * 31 + doc.text_pos_at(probe).col as usize;
+                }
+                std::hint::black_box(acc);
+                best = best.min(start.elapsed());
+            }
+            best
+        };
+        let small = measure(500);
+        let large = measure(8000);
+        let ratio = large.as_secs_f64() / small.as_secs_f64().max(1e-9);
+        eprintln!(
+            "[scale] rows=500 {:?}, rows=8000 {:?}, size 16x -> time {:.1}x (linear=16x, quadratic=256x)",
+            small, large, ratio
+        );
+        assert!(
+            ratio < 48.0,
+            "scaling regressed: 16x input took {ratio:.1}x time (quadratic would be 256x)"
+        );
     }
 }

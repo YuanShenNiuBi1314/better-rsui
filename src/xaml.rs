@@ -72,8 +72,8 @@ impl Document {
     }
 }
 
-fn line_of(element: crate::xmlp::Node<'_, '_>, document: &crate::xmlp::Document<'_>) -> usize {
-    document.text_pos_at(element.range().start).row as usize
+fn line_of(element: crate::xmlp::Node<'_, '_>, _document: &crate::xmlp::Document<'_>) -> usize {
+    element.line()
 }
 
 #[allow(clippy::too_many_lines)]

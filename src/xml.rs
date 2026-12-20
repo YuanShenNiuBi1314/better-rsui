@@ -900,7 +900,7 @@ fn convert_node(
     document: &crate::xmlp::Document<'_>,
     source_name: &str,
 ) -> Result<Node> {
-    let line = document.text_pos_at(element.range().start).row as usize;
+    let line = element.line();
     let kind = NodeKind::parse(element.tag_name().name()).ok_or_else(|| Error::Validation {
         source_name: source_name.to_owned(),
         line,
