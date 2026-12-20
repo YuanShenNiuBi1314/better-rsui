@@ -1,0 +1,1 @@
+engine: pages=6 frames=112 elapsed_ms=18107 avg_cpu_frame_ms=1.585 avg_present_ms=1.743 ui_ms=0.564 gpu_ms=1.006 [atlas=0.006 write=0.285 pass=0.025 submit=0.696] rects=24 texts=179 hovers=0 clicks=0 navigations=0

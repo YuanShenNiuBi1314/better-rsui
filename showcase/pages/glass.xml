@@ -1,0 +1,29 @@
+<Page id="glass" title="桌面虚化与毛玻璃">
+  <Column spacing="12">
+    <Card background="#ffffff12" border="true">
+      <Column spacing="8">
+        <Text class="tag">合成器背景材质</Text>
+        <Text strong="true" font_size="15">Acrylic / Mica / Tabbed / Blur</Text>
+        <Text class="h2" wrap="true">backdrop: 动作把窗口背景交给 DWM 合成器；配合透明交换链，壁纸与身后窗口透出并被虚化。</Text>
+        <Row spacing="8" height="34" wrap="true">
+          <Button variant="primary" on_click="backdrop:acrylic">Acrylic</Button>
+          <Button class="ghost" on_click="backdrop:mica">Mica</Button>
+          <Button class="ghost" on_click="backdrop:tabbed">Tabbed</Button>
+          <Button class="ghost" on_click="backdrop:blur">Blur</Button>
+          <Button class="ghost" on_click="backdrop:none">关闭</Button>
+        </Row>
+      </Column>
+    </Card>
+    <Card background="#ffffff12" border="true">
+      <Column spacing="8">
+        <Text class="tag">卡片毛玻璃</Text>
+        <Text strong="true" font_size="15">glass:on / glass:off</Text>
+        <Text class="h2" wrap="true">开启后面板填充透明度压低，作为磨砂层叠在虚化背景之上。</Text>
+        <Row spacing="8" height="34">
+          <Button variant="primary" on_click="glass:on">毛玻璃开</Button>
+          <Button class="ghost" on_click="glass:off">毛玻璃关</Button>
+        </Row>
+      </Column>
+    </Card>
+  </Column>
+</Page>

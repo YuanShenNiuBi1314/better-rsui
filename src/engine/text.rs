@@ -255,9 +255,79 @@ impl GlyphAtlas {
         self.cache.get(&key).copied()
     }
 
+    /// Rasterises `chars` at the given `px`/`bold` ahead of the first frame, so
+    /// the cold frame never blocks on GDI shaping. Already-cached glyphs and
+    /// duplicates are cheap no-ops.
+    pub fn prewarm(&mut self, chars: &[char], px: u32, bold: bool) {
+        for &character in chars {
+            let _ = self.glyph(character, px, bold);
+        }
+    }
+
+    /// Built-in safety-net glyph set: printable ASCII plus common CJK
+    /// punctuation. The app normally prewarms the exact characters used by the
+    /// registered pages; this set covers static labels that may appear later.
+    pub fn common_charset() -> &'static [char] {
+        const ASCII: &[char] = &[
+            ' ', '!', '"', '#', '$', '%', '&', '\'', '(', ')', '*', '+', ',', '-', '.', '/', '0', '1',
+            '2', '3', '4', '5', '6', '7', '8', '9', ':', ';', '<', '=', '>', '?', '@', 'A', 'B',
+            'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S',
+            'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '[', '\\', ']', '^', '_', '`', 'a', 'b', 'c', 'd',
+            'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u',
+            'v', 'w', 'x', 'y', 'z', '{', '|', '}', '~',
+        ];
+        const CJK: &[char] = &[
+            '·', '—', '…', '、', '。', '「', '」', '（', '）', '，', '：', '；', '？',
+            '一', '三', '上', '下', '不', '中', '为', '主', '之', '也', '事', '五', '产',
+            '亮', '什', '从', '令', '以', '们', '件', '任', '份', '会', '位', '体', '何',
+            '作', '你', '使', '例', '保', '倍', '值', '停', '像', '充', '先', '光', '入',
+            '全', '共', '关', '内', '册', '再', '写', '击', '出', '分', '切', '划', '列',
+            '删', '别', '到', '制', '前', '剩', '力', '功', '加', '动', '包', '化', '区',
+            '十', '半', '单', '卡', '即', '卸', '历', '压', '原', '去', '反', '发', '变',
+            '口', '句', '只', '可', '台', '右', '号', '各', '同', '名', '后', '向', '启',
+            '命', '和', '器', '四', '回', '图', '圆', '在', '地', '场', '块', '域', '填',
+            '增', '声', '处', '复', '多', '大', '央', '失', '套', '好', '如', '字', '存',
+            '它', '完', '定', '实', '室', '容', '宽', '对', '导', '小', '就', '局', '层',
+            '展', '属', '工', '左', '已', '布', '带', '帧', '席', '常', '并', '序', '应',
+            '底', '度', '座', '建', '开', '式', '张', '弹', '归', '当', '录', '形', '得',
+            '心', '志', '态', '性', '恢', '悬', '意', '感', '成', '我', '或', '所', '手',
+            '才', '打', '把', '投', '折', '拖', '择', '持', '挂', '指', '按', '挡', '挤',
+            '换', '据', '掉', '排', '接', '控', '推', '描', '提', '插', '播', '支', '收',
+            '改', '放', '效', '敏', '数', '整', '文', '新', '方', '旋', '无', '日', '时',
+            '明', '星', '是', '显', '景', '暂', '暗', '暮', '曲', '更', '最', '有', '未',
+            '本', '杂', '材', '条', '来', '松', '板', '极', '构', '果', '架', '染', '柔',
+            '查', '柱', '标', '栏', '树', '样', '核', '根', '格', '框', '桌', '检', '模',
+            '横', '次', '欢', '止', '正', '步', '段', '母', '每', '比', '毛', '毫', '永',
+            '求', '没', '法', '注', '浅', '浮', '海', '消', '淡', '深', '清', '渐', '滑',
+            '滤', '点', '然', '照', '片', '版', '牌', '物', '特', '状', '独', '环', '现',
+            '玻', '球', '璃', '生', '用', '由', '画', '留', '的', '盘', '直', '相', '看',
+            '真', '着', '知', '矩', '研', '硬', '确', '示', '离', '种', '秒', '称', '移',
+            '程', '空', '突', '窗', '立', '等', '筛', '签', '简', '算', '箱', '类', '糊',
+            '系', '约', '线', '组', '细', '绑', '结', '绕', '绘', '给', '统', '继', '续',
+            '缀', '缓', '编', '缘', '缩', '网', '置', '者', '耐', '背', '能', '自', '色',
+            '节', '药', '荷', '菜', '落', '蓝', '薄', '虚', '行', '衡', '表', '装', '西',
+            '要', '见', '视', '览', '角', '触', '计', '认', '记', '设', '证', '试', '该',
+            '请', '读', '调', '负', '质', '走', '起', '跑', '跟', '跨', '跳', '车', '轨',
+            '转', '软', '载', '辑', '输', '边', '过', '迎', '近', '还', '这', '进', '远',
+            '连', '追', '退', '选', '透', '递', '通', '遍', '道', '遮', '邻', '部', '都',
+            '配', '里', '重', '量', '针', '钮', '错', '锚', '键', '闭', '间', '阻', '除',
+            '随', '集', '需', '静', '非', '靠', '面', '页', '顶', '顺', '预', '频', '题',
+            '颜', '风', '飞', '首', '驱', '验', '高', '黑', '默', '鼠', '齐',
+        ];
+        // Combined ASCII + CJK punctuation set, built once on first call.
+        static CHARSET: std::sync::OnceLock<Vec<char>> = std::sync::OnceLock::new();
+        CHARSET
+            .get_or_init(|| {
+                let mut combined = Vec::with_capacity(ASCII.len() + CJK.len());
+                combined.extend_from_slice(ASCII);
+                combined.extend_from_slice(CJK);
+                combined
+            })
+            .as_slice()
+    }
+
     /// Measures the advance and rasterises one BMP character into the atlas.
-    unsafe fn rasterize(&mut self, character: char, px: u32, bold: bool, line_height: u32, key: u32) -> bool {
-        let face: Vec<u16> = "Microsoft YaHei UI\0".encode_utf16().collect();
+    unsafe fn rasterize(&mut self, character: char, px: u32, bold: bool, line_height: u32, key: u32) -> bool {        let face: Vec<u16> = "Microsoft YaHei UI\0".encode_utf16().collect();
         // SAFETY: GDI calls with owned, live handles; DIB pointer valid for the atlas lifetime.
         unsafe {
             let font = CreateFontW(
@@ -403,5 +473,21 @@ impl Drop for GlyphAtlas {
             DeleteObject(self.bitmap);
             DeleteDC(self.dc);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn common_charset_covers_ascii_and_punctuation() {
+        let set = GlyphAtlas::common_charset();
+        for character in ['a', 'Z', '0', ' ', '-', '_', '/', ':', '，', '。', '「', '」'] {
+            assert!(set.contains(&character), "charset missing {character}");
+        }
+        // ASCII block comes first, so its range is a contiguous prefix.
+        let first = set[0];
+        assert_eq!(first, ' ');
     }
 }

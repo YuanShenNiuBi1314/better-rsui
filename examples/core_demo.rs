@@ -11,6 +11,18 @@
 //!   RSUI_CORE_LIGHT=1        start in light mode
 
 use better_rsui::engine::app::EngineApp;
+use better_rsui::engine::perf;
+
+/// Counting global allocator for the hot-path zero-allocation audit (T14.3).
+/// Relaxed atomic counters add negligible per-allocation cost; the report is
+/// only printed when `RSUI_ALLOC_PROFILE=1` is set.
+///
+/// Disabled when the `video` feature is on: `rusty_h264` already installs a
+/// global allocator, and two `#[global_allocator]` definitions cannot link
+/// into the same binary. Engine-only builds keep the counting allocator.
+#[cfg(not(feature = "video"))]
+#[global_allocator]
+static ALLOC: perf::CountingAllocator = perf::CountingAllocator;
 
 const PAGES: [(&str, &str); 6] = [
     ("home", include_str!("../showcase/pages/home.xml")),
@@ -58,8 +70,19 @@ fn main() {
     if std::env::var("RSUI_CORE_LIGHT").is_ok() {
         app.state.dark = false;
     }
+    // Rasterise every glyph used by the registered pages before the first
+    // frame so the cold frame does not block on GDI shaping (T14.3).
+    app.prewarm_glyphs();
     let page_count = app.page_names().len();
+    let alloc_before = perf::snapshot();
     let stats = app.run();
+    let alloc_after = perf::snapshot();
+    let (alloc_count, alloc_bytes) = alloc_before.delta(&alloc_after);
+    let alloc_per_frame = if stats.frames > 0 {
+        alloc_count as f64 / stats.frames as f64
+    } else {
+        0.0
+    };
     println!(
         "engine: pages={page_count} frames={} elapsed_ms={} avg_cpu_frame_ms={:.3} avg_present_ms={:.3} ui_ms={:.3} gpu_ms={:.3} [atlas={:.3} write={:.3} pass={:.3} submit={:.3}] rects={:.0} texts={:.0} hovers={} clicks={} navigations={}",
         stats.frames,
@@ -78,4 +101,10 @@ fn main() {
         stats.clicks,
         stats.navigations
     );
+    if std::env::var("RSUI_ALLOC_PROFILE").is_ok() {
+        println!(
+            "engine: alloc_profile allocs={alloc_count} live_bytes={alloc_bytes} allocs_per_frame={alloc_per_frame:.2} deallocs={}",
+            alloc_after.deallocs
+        );
+    }
 }

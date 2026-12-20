@@ -1,0 +1,15 @@
+<Page id="nav-demo" title="转场验收">
+  <Column spacing="12">
+    <Card background="#ffffff12" border="true" padding="20">
+      <Column spacing="10">
+        <Text class="h1">转场动画 / 导航验收</Text>
+        <Text class="h2">点击按钮导航到内建展示页，目标页声明 transition/duration。</Text>
+        <Row spacing="12" height="44">
+          <Button id="go-motion" variant="primary" on_click="nav:motion">前往动效页 · twist 0.32s</Button>
+          <Button id="go-theme" on_click="nav:theme">前往主题页 · fade 0.20s</Button>
+          <Button id="go-home" class="ghost" on_click="nav:home">前往首页 · fly 0.30s</Button>
+        </Row>
+      </Column>
+    </Card>
+  </Column>
+</Page>

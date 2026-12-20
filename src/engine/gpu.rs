@@ -115,6 +115,12 @@ impl Gpu {
             .get_default_config(&adapter, width.max(1), height.max(1))
             .ok_or("surface has no default configuration")?;
         config.present_mode = wgpu::PresentMode::AutoVsync;
+        // WS06: a transparent swap chain is required so the DWM acrylic/mica
+        // backdrop shows through. Opt-in via env var (offscreen default keeps
+        // the baseline opaque surface).
+        if std::env::var("RSUI_TRANSPARENT_SURFACE").is_ok() {
+            config.alpha_mode = wgpu::CompositeAlphaMode::PreMultiplied;
+        }
         surface.configure(&device, &config);
         Ok(Self {
             surface,

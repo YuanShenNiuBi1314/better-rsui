@@ -1,0 +1,12 @@
+<Page id="input-demo" title="输入验收">
+  <Column spacing="12">
+    <Card background="#ffffff12" border="true" padding="20">
+      <Column spacing="8">
+        <Text class="h1">TextInput 键盘输入验收</Text>
+        <TextInput id="demo-input" bind="query" placeholder="点击后输入…" width="420" />
+        <Text class="h2">当前值：[{{query}}]</Text>
+        <Text class="tag">发送键盘输入后这里应显示 hello-rsui</Text>
+      </Column>
+    </Card>
+  </Column>
+</Page>

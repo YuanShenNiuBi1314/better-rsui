@@ -1,0 +1,1 @@
+engine: backend=Dx12 adapter=NVIDIA Quadro P2000 present=AutoVsync

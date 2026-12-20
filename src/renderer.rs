@@ -811,6 +811,17 @@ impl Renderer {
             NodeKind::Slot => self.render_slot(ui, node, state, &mut output),
             NodeKind::Custom => self.render_custom(ui, node, state, &mut output),
             NodeKind::Option | NodeKind::Tab | NodeKind::Styles | NodeKind::Style => {}
+            // WS03 controls are engine-only; the legacy egui renderer lays
+            // their children out vertically as a compatibility fallback.
+            NodeKind::Switch | NodeKind::Segmented | NodeKind::Table => {
+                ui.with_layout(
+                    Layout::top_down(Align::Min).with_main_align(Align::Min),
+                    |ui| {
+                        configure_layout(ui, node, spacing);
+                        self.render_children(ui, node, state, &mut output);
+                    },
+                );
+            }
         }
         output
     }

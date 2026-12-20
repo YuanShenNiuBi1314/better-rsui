@@ -1,4 +1,4 @@
-<Page id="home" title="首页">
+<Page id="home" title="首页" transition="fly" duration="0.30s">
   <Column spacing="12">
     <Card background="#ffffff12" border="true" padding="20">
       <Grid columns="*,380" gap="18">

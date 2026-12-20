@@ -1,0 +1,57 @@
+<Page id="controls-demo" title="控件验收">
+  <Column spacing="12">
+    <MenuBar>
+      <Menu id="menu-file" label="文件">
+        <MenuItem text="刷新计数" on_click="increment:count">刷新计数</MenuItem>
+        <MenuItem text="打开 Modal" on_click="set:modal=true">打开 Modal</MenuItem>
+      </Menu>
+      <Menu id="menu-help" label="帮助">
+        <MenuItem text="关于" on_click="sys:notify=关于|better-rsui 0.2.0">关于</MenuItem>
+      </Menu>
+    </MenuBar>
+    <Text class="h1">Tabs / ComboBox / Menu / Modal 验收</Text>
+    <Row spacing="12" align="center" height="30">
+      <Chip background="accent">count={{count}}</Chip>
+      <Chip background="surface">region={{region}}</Chip>
+      <Chip background="surface">tab={{tab}}</Chip>
+      <Chip background="surface">modal={{modal}}</Chip>
+    </Row>
+    <Tabs bind="tab" height="44">
+      <Tab title="第一页">
+        <Card background="#ffffff12" border="true" padding="18">
+          <Column spacing="8">
+            <Text class="h2">第一页内容：Tabs 激活索引为 0 时显示本卡片</Text>
+            <Text class="tag">Tab 1 · 切换标签验证</Text>
+          </Column>
+        </Card>
+      </Tab>
+      <Tab title="第二页">
+        <Card background="#ffffff12" border="true" padding="18">
+          <Column spacing="8">
+            <Text class="h2">第二页内容：点击上方「第二页」后显示本卡片</Text>
+            <Text class="tag">Tab 2 · 已切换</Text>
+          </Column>
+        </Card>
+      </Tab>
+    </Tabs>
+    <Row spacing="12" align="center" height="44">
+      <Text>区域选择</Text>
+      <ComboBox id="demo-combo" bind="region" options="Beijing,Shanghai,Shenzhen" width="240" />
+      <Button id="open-modal" variant="primary" on_click="set:modal=true">打开 Modal 对话框</Button>
+      <Button id="close-modal" class="ghost" on_click="set:modal=false">置 modal=false</Button>
+    </Row>
+    <Card background="#ffffff0e" border="true" padding="14">
+      <Text class="muted">验收步骤：点菜单看下拉；点 ComboBox 选 Shanghai；点第二页；点打开 Modal。</Text>
+    </Card>
+  </Column>
+  <Dialog title="验收 Modal 对话框" bind="modal" width="460">
+    <Column spacing="12">
+      <Text class="h2">Modal 浮层内容正常显示</Text>
+      <Text class="muted">这是绑定 modal 的 Dialog；点击下方按钮写回 false 并关闭。</Text>
+      <Row spacing="8">
+        <Button id="modal-close" variant="primary" on_click="set:modal=false">关闭 Modal</Button>
+        <Button class="ghost" on_click="increment:count">计数 +1</Button>
+      </Row>
+    </Column>
+  </Dialog>
+</Page>

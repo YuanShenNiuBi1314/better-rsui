@@ -1,4 +1,4 @@
-<Page id="motion" title="动画与特效">
+<Page id="motion" title="动画与特效" transition="twist" duration="0.32s">
   <Column spacing="12">
     <Card background="#ffffff12" border="true" padding="18">
       <Column spacing="6">
@@ -6,7 +6,7 @@
         <Text strong="true" font_size="16">切换顶部标签试试：当前用的是 genie（从右下角扭曲飞出，像 macOS 开软件）</Text>
         <Text class="h2" wrap="true">在 XML 里只写一句：&lt;Pages animation="genie" animation_ms="560" /&gt;，或者给 &lt;Tabs&gt; / 任意页面根节点加 animation="…"。预设名大小写不敏感，还带别名（twist / mac / launch 都等于 genie）。</Text>
         <Row spacing="8" height="34">
-          <Button id="mo-home" variant="primary" on_click="nav:home">回首页</Button>
+          <Button id="mo-home" variant="primary" animate="press" on_click="nav:home">回首页</Button>
           <Button class="ghost" id="mo-theme" on_click="nav:theme">主题与背景</Button>
           <Button class="ghost" id="mo-heavy" on_click="nav:heavy">重页面缓存</Button>
           <Button class="ghost" id="mo-plugins" on_click="nav:plugins">五个插件</Button>

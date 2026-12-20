@@ -1,0 +1,18 @@
+<Page id="sys-demo" title="系统动作验收" initial="path=(尚未选择)">
+  <Column spacing="12">
+    <Card background="#ffffff12" border="true" padding="20">
+      <Column spacing="10">
+        <Text class="h1">sys:open_file 非阻塞验收</Text>
+        <Text class="h2">点击按钮后主循环继续出帧，后台线程回写 vars.path。</Text>
+        <Row spacing="12" align="center" height="44">
+          <Button id="sys-open" variant="primary" on_click="sys:open_file=path=*.png">打开文件（非阻塞）</Button>
+          <Text class="h2">path = [{{path}}]</Text>
+        </Row>
+        <Row spacing="12" align="center" height="44">
+          <Button id="sys-notify" class="ghost" on_click="sys:notify=验收通知|better-rsui 0.2.0 系统通道">发送通知</Button>
+          <Text class="tag">通知走后台线程 / Shell_NotifyIcon</Text>
+        </Row>
+      </Column>
+    </Card>
+  </Column>
+</Page>

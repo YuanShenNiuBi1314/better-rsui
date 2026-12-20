@@ -1,4 +1,4 @@
-<Page id="theme" title="主题与背景">
+<Page id="theme" title="主题与背景" transition="fade" duration="0.20s">
   <Column spacing="12">
     <Grid columns="*,*" gap="12">
       <Card background="#ffffff12" border="true">

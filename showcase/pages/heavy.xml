@@ -1,4 +1,4 @@
-<Page id="heavy" title="重页面 · 缓存">
+<Page id="heavy" title="重页面 · 缓存" transition="slide" duration="0.26s">
   <Column spacing="12">
     <Card background="#ffffff12" border="true" padding="16">
       <Column spacing="8">

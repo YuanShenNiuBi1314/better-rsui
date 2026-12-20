@@ -46,6 +46,8 @@ pub mod system;
 #[cfg(feature = "tray")]
 pub mod tray;
 mod theme;
+/// Theme token (`{ThemeResource …}` / `<Token>`) expansion for XAML markup.
+mod themetokens;
 /// Window lifecycle events mirrored into reactive state.
 #[cfg(feature = "native")]
 pub mod window_events;

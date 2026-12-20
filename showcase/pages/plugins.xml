@@ -1,4 +1,4 @@
-<Page id="plugins" title="插件">
+<Page id="plugins" title="插件" transition="zoom" duration="0.24s">
   <Column spacing="12">
     <Card background="#ffffff12" border="true" padding="18">
       <Column spacing="6">

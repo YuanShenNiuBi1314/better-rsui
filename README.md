@@ -5,7 +5,7 @@
 
 `0.2.0-nt` · 作者 / Author: **Beijing Academy ZiYi Zhang** · License: MIT OR Apache-2.0
 
-[中文](#中文) · [English](#english) · [XML 参考](docs/XML.md) · [XAML 参考](docs/XAML.md) · [架构](docs/ARCHITECTURE.md) · [与 egui 对比](docs/EGUI-VS-BETTER-RSUI.md) · [基准](docs/BENCHMARKS.md)
+[中文](#中文) · [English](#english) · [XML 参考](docs/XML.md) · [XAML 参考](docs/XAML.md) · [架构](docs/ARCHITECTURE.md) · [引擎 API](docs/ENGINE_API.md) · [竞品对照](docs/competitive.md) · [与 egui 对比](docs/EGUI-VS-BETTER-RSUI.md) · [基准](docs/BENCHMARKS.md)
 
 ![blurred desktop background](docs/images/desktop-bg-lake.png)
 
@@ -22,6 +22,48 @@
 - **拖拽即所得编辑器**：`tools/xml-editor/index.html` 单文件即可打开（左控件栏、中画布、右属性面板、XML 实时预览/导入/保存），`showcase/pages/studio.xml` 即由它的模型导出。
 
 - **自研原生内核（v0.2，实验性，`engine` feature）**：`src/engine/` 不再经过 egui / eframe / winit —— 手写 Win32 窗口与消息泵、wgpu 30 surface（raw-window-handle）、自研 2D 实例化渲染器（圆角矩形 + 环形描边 + 柔光径向 SDF）、GDI 字形图集、声明式布局（Column/Row/Card/Grid/Text/Button/Chip/Slider/Progress/TextInput/Checkbox，`{{var}}` 绑定与 `on_click` 动作）。**v0.2 迁移层**：可复用的 `EngineApp` 宿主（`engine::app`）——多页面注册、`nav:<page>` 滑动+淡入转场、内建深/浅色主题（`theme:toggle|light|dark`，命名颜色自动跟随）、三套程序化动画背景（`bg:next` 切 aurora 流光 / plain 纯色 / dusk 暮色，`engine::bg`）、自动高对比文字描边（按文字明度取反色细描边，默认开启）、带淡出的 toast、`overlay` 插件绘制钩子。`cargo run --release --no-default-features --features engine --bin rsui-core` 启动 `rsui-core`，内嵌 home/theme/motion/heavy/plugins/studio 六个页面与 `showcase/pages/engine_lab.xml` 实验室页（见 `docs/engine-v0.2-*.png`）。同机实测（1180×784、关垂直同步约 640 fps、约 1.0–1.2 ms CPU/帧），合成点击序列验证：9 次点击全部触发（背景切换、主题切换、计数、通知、页面跳转）。**注意：** 这是并行的新内核，`renderer.rs`/`runtime.rs` 的完整运行时（位图/SVG/视频/桌面虚化背景、浮动插件席位、页面缓存、系统事件、动态页面热替换等）尚未迁移到这层内核。
+
+### 自研引擎（`engine`）API 速览
+
+完整公开 API 见 [docs/ENGINE_API.md](docs/ENGINE_API.md)。下面是宿主与页面的最小用法。
+
+**EngineApp 宿主**
+
+- `EngineApp::new(title, width, height) -> Option<EngineApp>`：建窗口、GPU surface 与画家；任一失败返回 `None`。
+- 页面注册：`page(name, xml)` 从 XML 文本注册；`page_file(name, path)` 从磁盘文件注册；`add_document(name, document)` 注册已解析文档。`show(name)` 无转场切换，`navigate(name)` 带滑动 + 淡入转场。
+- 查询：`current_page()` 当前页名、`page_names()` 全部页面（注册序）、`adapter_info()` 后端/适配器/present 模式。
+- 运行：`run() -> EngineStats`，返回帧计数、UI/GPU/上传/编码/提交等阶段毫秒均值、矩形/文本实例数均值、悬停/点击/转场/导航计数。
+- 公开字段：`state: UiState`（绑定变量、鼠标、主题、背景变体、toast 等）；`overlay: Option<OverlayFn>`（每帧自定义绘制钩子，插件/浮层用）。
+
+**页面与绑定**
+
+- 内核当前支持的节点子集：容器 `Window/Page/Viewport/Column/Scroll/Row/Card/Grid/Separator/Spacer`；控件 `Text/Hyperlink/Button/Chip/Slider/Progress/TextInput/TextArea/Checkbox`（完整清单见 ENGINE_API.md 第 4.2 节）。
+- `{{key}}` 插值从 `state.vars` 取值；`bind` 双向绑定；动作串 `increment / set / toast / nav / theme / bg / plugin` 在 `layout::fire` 分发。
+
+**主题与背景**
+
+- 深浅色：`theme:toggle | light | dark`；命名色跟随当前主题，十六进制字面量保持字面。
+- 三套程序化背景：`bg:next` 循环 aurora 流光 / plain 纯色 / dusk 暮色（`engine::bg`）。
+- 自动高对比文字描边默认开启（`state.auto_contrast`）；带淡出的 toast。
+
+**动画**
+
+- 导航转场为 0.32 s 滑动 + 淡入；背景团块按 `state.time` 动画时钟漂移。native 后端的 11 种转场与页面形状缓存尚未迁移到内核。
+
+**插件 / 扩展**
+
+- `overlay` 钩子每帧在页面之后、toast 之前调用；签名 `FnMut(&mut Painter, &mut UiState, f32, f32, f32)`（画家 / 状态 / 宽 / 高 / 时间秒）。
+- native 后端的 `<Slot>` 插件席位、动态页面与目录扫描尚未迁移到内核（见限制）。
+
+**系统事件**
+
+- 内核窗口事件由 `engine::window` 投递为 `WEvent`（Resize / MouseMove / MouseDown / MouseUp / Wheel / Key / Char）。native 后端的 `window.*` 状态镜像（焦点 / 最大化 / 关闭 / 缩放）尚未迁移。
+
+**性能数据（本仓库既有实测）**
+
+- 1180×784、关垂直同步：约 640 fps、约 1.0–1.2 ms CPU/帧。
+- 六页 1700×900：UI 阶段 0.14–0.26 ms（旧 showcase 0.35–0.80 ms）；整进程 CPU/帧 3.5–4.5 ms（旧 showcase 8.5–9.4 ms，DX12）。
+- engine 内核编译产物体积、跨框架同屏基准：**待 WS13/WS14 实测填入**。
 
 ### 这是什么
 
@@ -225,6 +267,8 @@ cd showcase && cargo run --release
 - [docs/XML.md](docs/XML.md) — 节点与属性权威参考
 - [docs/XAML.md](docs/XAML.md) — XAML 子集映射与限制
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 模块与数据流
+- [docs/ENGINE_API.md](docs/ENGINE_API.md) — 自研引擎公开 API 参考
+- [docs/competitive.md](docs/competitive.md) — 与主流桌面 GUI 框架的竞品对照
 - [docs/EGUI-VS-BETTER-RSUI.md](docs/EGUI-VS-BETTER-RSUI.md) — 与 egui 的逐项能力对比和优化点
 - [docs/BENCHMARKS.md](docs/BENCHMARKS.md) / [docs/COMPARISON.md](docs/COMPARISON.md) — 性能数字与复现方式
 
@@ -252,6 +296,48 @@ MIT OR Apache-2.0 © Beijing Academy ZiYi Zhang
 - **Drag-and-drop XML editor**: single-file `tools/xml-editor/index.html`; `showcase/pages/studio.xml` was exported from its model.
 
 - **Self-written native core (v0.2, experimental, `engine` feature)**: `src/engine/` bypasses egui / eframe / winit entirely — hand-written Win32 window + message pump, wgpu 30 surface via raw-window-handle, own instanced 2D painter (rounded rects + ring strokes + soft radial glows), GDI glyph atlas, and a declarative layout pass (Column/Row/Card/Grid/Text/Button/Chip/Slider/Progress/TextInput/Checkbox with `{{var}}` bindings and `on_click` actions). **v0.2 migration layer**: a reusable `EngineApp` host (`engine::app`) — multi-page registry, `nav:<page>` slide+fade transitions, built-in dark/light theme (`theme:toggle|light|dark`, named colours follow automatically), three procedural animated backgrounds (`bg:next` cycles aurora / plain / dusk via `engine::bg`), automatic high-contrast text outline (thin inverse-lightness halo, on by default), fading toast, and an `overlay` hook for plugin drawing. `cargo run --release --no-default-features --features engine --bin rsui-core` launches `rsui-core` with the six embedded showcase pages plus `showcase/pages/engine_lab.xml` (`docs/engine-v0.2-*.png`). Measured on the dev machine (1180×784, ~640 fps without vsync, ~1.0–1.2 ms CPU/frame); a synthetic click sequence verified all 9 clicks (background cycle, theme toggle, counter, toast, page navigation). **Note:** this is a parallel new core — the remaining runtime features (bitmap/SVG/video/desktop-blur backgrounds, floating plugin seats, page cache, system events, dynamic page hot-swap) are not yet migrated onto it.
+
+### Engine (`engine`) API overview
+
+The full public API is documented in [docs/ENGINE_API.md](docs/ENGINE_API.md). The host and page basics follow.
+
+**EngineApp host**
+
+- `EngineApp::new(title, width, height) -> Option<EngineApp>`: creates the window, GPU surface and painter; returns `None` if any step fails.
+- Page registration: `page(name, xml)` from XML text; `page_file(name, path)` from a file; `add_document(name, document)` for an already-parsed document. `show(name)` switches instantly (no transition); `navigate(name)` switches with a slide + fade transition.
+- Inspection: `current_page()`, `page_names()` (registration order), `adapter_info()` (backend / adapter / present mode).
+- Run: `run() -> EngineStats` returns frame counts, per-phase millisecond averages (UI / GPU / upload / pass encode / submit), average rect/text instance counts, and hover/click/transition/navigation counters.
+- Public fields: `state: UiState` (bound vars, mouse, theme, background variant, toast, …); `overlay: Option<OverlayFn>` (per-frame custom draw hook for plugins/overlays).
+
+**Pages and bindings**
+
+- Current engine node subset: containers `Window/Page/Viewport/Column/Scroll/Row/Card/Grid/Separator/Spacer`; controls `Text/Hyperlink/Button/Chip/Slider/Progress/TextInput/TextArea/Checkbox` (full list in ENGINE_API.md §4.2).
+- `{{key}}` interpolation reads from `state.vars`; `bind` is two-way; action verbs `increment / set / toast / nav / theme / bg / plugin` dispatch through `layout::fire`.
+
+**Theme and backgrounds**
+
+- Light/dark: `theme:toggle | light | dark`; named colours follow the active theme, hex literals stay literal.
+- Three procedural backgrounds: `bg:next` cycles aurora / plain / dusk (`engine::bg`).
+- Automatic high-contrast text outline is on by default (`state.auto_contrast`); fading toast included.
+
+**Animation**
+
+- Navigation transitions are 0.32 s slide + fade; background blobs drift on the `state.time` animation clock. The native backend's 11 transitions and per-page shape cache are not yet migrated to the engine core.
+
+**Plugins / extension**
+
+- The `overlay` hook runs every frame after the page, before the toast; signature `FnMut(&mut Painter, &mut UiState, f32, f32, f32)` (painter / state / width / height / time in seconds).
+- The native backend's `<Slot>` plugin seats, dynamic pages and directory scan are not yet migrated to the engine core (see limits).
+
+**System events**
+
+- Engine window events are delivered by `engine::window` as `WEvent` (Resize / MouseMove / MouseDown / MouseUp / Wheel / Key / Char). The native backend's `window.*` state mirror (focus / maximized / close / scale) is not yet migrated.
+
+**Performance (measurements already in this repo)**
+
+- 1180×784, without vsync: ~640 fps, ~1.0–1.2 ms CPU/frame.
+- Six pages at 1700×900: UI phase 0.14–0.26 ms (old showcase 0.35–0.80 ms); whole-process CPU/frame 3.5–4.5 ms (old showcase 8.5–9.4 ms, DX12).
+- Engine-core binary size and cross-framework head-to-head benchmarks: **pending WS13/WS14 measurement**.
 
 ### What is better-rsui?
 
@@ -406,6 +492,8 @@ On the “主题与背景” page press **桌面背景虚化** to see the blurre
 - [docs/XML.md](docs/XML.md) — authoritative node & attribute reference
 - [docs/XAML.md](docs/XAML.md) — XAML subset mapping and limits
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — modules and data flow
+- [docs/ENGINE_API.md](docs/ENGINE_API.md) — self-written engine public API reference
+- [docs/competitive.md](docs/competitive.md) — competitive comparison with mainstream desktop GUI frameworks
 - [docs/EGUI-VS-BETTER-RSUI.md](docs/EGUI-VS-BETTER-RSUI.md) — capability-by-capability comparison with egui
 - [docs/BENCHMARKS.md](docs/BENCHMARKS.md) / [docs/COMPARISON.md](docs/COMPARISON.md) — numbers and how to reproduce
 

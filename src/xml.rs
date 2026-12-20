@@ -67,6 +67,12 @@ pub enum NodeKind {
     Hyperlink,
     /// Numeric field with drag-to-change behaviour.
     DragValue,
+    /// Boolean toggle pill.
+    Switch,
+    /// Mutually exclusive pill group.
+    Segmented,
+    /// Tabular data grid with a header row and repeated body rows.
+    Table,
     /// Collapsible tree node.
     Collapsing,
     /// Named mount point for plugin contributions.
@@ -134,6 +140,9 @@ impl NodeKind {
             Self::Spinner => "Spinner",
             Self::Hyperlink => "Hyperlink",
             Self::DragValue => "DragValue",
+            Self::Switch => "Switch",
+            Self::Segmented => "Segmented",
+            Self::Table => "Table",
             Self::Collapsing => "Collapsing",
             Self::Slot => "Slot",
             Self::Custom => "Custom",
@@ -189,8 +198,14 @@ pub(crate) fn kind_by_tag(tag: &str) -> Option<NodeKind> {
         "spinner" | "loading" => NodeKind::Spinner,
         "hyperlink" | "link" => NodeKind::Hyperlink,
         "dragvalue" | "number" | "numeric" => NodeKind::DragValue,
+        "switch" | "toggle" => NodeKind::Switch,
+        "segmented" | "segment" => NodeKind::Segmented,
+        "table" | "datagrid" | "gridview" => NodeKind::Table,
         "collapsing" | "tree" | "group" => NodeKind::Collapsing,
         "slot" | "outlet" => NodeKind::Slot,
+        // `<Token name= value=/>` lives only inside `<Styles>`; it shares the
+        // Slot validation (non-empty `name`) and is removed by `extract_styles`.
+        "token" => NodeKind::Slot,
         "custom" | "widget" => NodeKind::Custom,
         "selectable" | "selectablelabel" | "listitem" => NodeKind::Selectable,
         "colorpicker" | "color_picker" | "color" | "swatch" => NodeKind::ColorPicker,
@@ -604,7 +619,7 @@ impl Document {
 
     fn parse_with_base(xml: &str, source_name: String, base_dir: Option<&Path>) -> Result<Self> {
         let parsed = parse_tree(xml, &source_name)?;
-        let mut root = convert_node(parsed.root_element(), &parsed, &source_name)?;
+        let root = convert_node(parsed.root_element(), &parsed, &source_name)?;
         if !matches!(root.kind, NodeKind::Window | NodeKind::Page) {
             return Err(Error::Validation {
                 source_name,
@@ -612,13 +627,26 @@ impl Document {
                 message: "root element must be <Ui>, <Window> or <Page>".into(),
             });
         }
-        let styles = extract_styles(&mut root, &source_name, base_dir)?;
+        Self::finalize(root, source_name, base_dir, Vec::new())
+    }
+
+    /// Shared post-parse pipeline: extract `<Styles>` rules and `<Token>`
+    /// entries, expand theme tokens in the tree, merge stylesheet attributes
+    /// and run validation. Reused by the native XML parser and the XAML loader.
+    pub(crate) fn finalize(
+        mut root: Node,
+        source_name: String,
+        base_dir: Option<&Path>,
+        warnings: Vec<String>,
+    ) -> Result<Self> {
+        let (styles, tokens) = extract_styles(&mut root, &source_name, base_dir)?;
+        crate::themetokens::resolve_tree(&mut root, &tokens);
         apply_styles(&mut root, &styles);
         validate_document(&root, &source_name)?;
         Ok(Self {
             root,
             styles,
-            warnings: Vec::new(),
+            warnings,
             source_name,
             base_dir: base_dir.map(Path::to_path_buf),
         })
@@ -640,7 +668,7 @@ impl Document {
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("xaml"))
         {
-            let mut document = Self::parse_xaml_named(&source, name)?;
+            let mut document = Self::parse_xaml_base(&source, name, base_dir)?;
             document.base_dir = path.parent().map(Path::to_path_buf);
             Ok(document)
         } else {
@@ -703,12 +731,35 @@ fn parse_tree<'a>(xml: &'a str, source_name: &str) -> Result<crate::xmlp::Docume
 /// A `<Styles>` block may pull in a reusable stylesheet file with
 /// `<Styles src="theme.xml" />` (resolved against the document's directory);
 /// the referenced file's root must be `<Styles>` containing `<Style>` rules.
+/// Collects one `<Token name="…" value="…"/>` declaration into the token map.
+/// Tokens are reserved configuration, not renderable nodes.
+fn collect_tokens(node: &Node, tokens: &mut BTreeMap<String, String>, source_name: &str) -> Result<()> {
+    let Some(name) = node.attr("name") else {
+        return Err(validation_error(
+            source_name,
+            node.line,
+            "<Styles> may only contain <Style> rules and <Token> entries",
+        ));
+    };
+    if name.trim().is_empty() {
+        return Err(validation_error(
+            source_name,
+            node.line,
+            "<Token> requires a non-empty name attribute",
+        ));
+    }
+    let value = node.attr("value").unwrap_or_default();
+    tokens.insert(name.to_ascii_lowercase(), value.to_owned());
+    Ok(())
+}
+
 fn extract_styles(
     root: &mut Node,
     source_name: &str,
     base_dir: Option<&Path>,
-) -> Result<Vec<StyleRule>> {
+) -> Result<(Vec<StyleRule>, BTreeMap<String, String>)> {
     let mut rules = Vec::new();
+    let mut tokens = BTreeMap::new();
     let mut kept = Vec::with_capacity(root.children.len());
     for child in std::mem::take(&mut root.children) {
         if child.kind == NodeKind::Styles {
@@ -742,26 +793,26 @@ fn extract_styles(
                 }
                 let imported = convert_node(element, &parsed, &file_name)?;
                 for rule in &imported.children {
-                    if rule.kind != NodeKind::Style {
+                    if rule.kind == NodeKind::Style {
+                        push_rule(rule, &mut rules, &file_name)?;
+                    } else if rule.attr("name").is_some() {
+                        collect_tokens(rule, &mut tokens, &file_name)?;
+                    } else {
                         return Err(validation_error(
                             &file_name,
                             rule.line,
-                            "<Styles> may only contain <Style> rules",
+                            "<Styles> may only contain <Style> rules and <Token> entries",
                         ));
                     }
-                    push_rule(rule, &mut rules, &file_name)?;
                 }
                 continue;
             }
             for rule in &child.children {
-                if rule.kind != NodeKind::Style {
-                    return Err(validation_error(
-                        source_name,
-                        rule.line,
-                        "<Styles> may only contain <Style> rules",
-                    ));
+                if rule.kind == NodeKind::Style {
+                    push_rule(rule, &mut rules, source_name)?;
+                } else {
+                    collect_tokens(rule, &mut tokens, source_name)?;
                 }
-                push_rule(rule, &mut rules, source_name)?;
             }
         } else if child.kind == NodeKind::Style {
             return Err(validation_error(
@@ -774,7 +825,7 @@ fn extract_styles(
         }
     }
     root.children = kept;
-    Ok(rules)
+    Ok((rules, tokens))
 }
 
 fn push_rule(rule: &Node, rules: &mut Vec<StyleRule>, source_name: &str) -> Result<()> {
@@ -1073,6 +1124,15 @@ fn validate_node<'a>(node: &'a Node, source_name: &str, ids: &mut BTreeSet<&'a s
             "<DragValue> requires a non-empty bind attribute",
         ));
     }
+    if matches!(node.kind, NodeKind::Switch | NodeKind::Segmented)
+        && node.attr("bind").is_none_or(|k| k.trim().is_empty())
+    {
+        return Err(validation_error(
+            source_name,
+            node.line,
+            format!("<{}> requires a non-empty bind attribute", node.kind.name()),
+        ));
+    }
     if node.kind == NodeKind::Slot && node.attr("name").is_none_or(|name| name.trim().is_empty()) {
         return Err(validation_error(
             source_name,
@@ -1177,6 +1237,7 @@ pub(crate) fn validation_error(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
 
     const UI: &str = r#"
         <Ui title="Demo">
@@ -1298,6 +1359,88 @@ mod tests {
         assert!(Document::parse("<Ui><Tabs bind=\"t\"><Tab>x</Tab></Tabs></Ui>").is_err());
         assert!(
             Document::parse("<Ui><Grid columns=\"1*\" rows=\"1*\"><Card /></Grid></Ui>").is_ok()
+        );
+    }
+
+    /// T12.3 regression guard: the XML parser must stay linear and clear the
+    /// 50 ms budget on 8000 rows. The full document pipeline (conversion,
+    /// stylesheet merge, validation) is checked for linear scaling separately,
+    /// because its per-node allocation cost scales with node count, not with
+    /// any hidden quadratic lookup.
+    #[test]
+    fn loads_stylesheet_from_src_file() {
+        let dir = std::env::temp_dir().join(format!("ws12-style-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let css = dir.join("theme.xml");
+        fs::write(
+            &css,
+            r#"<Styles><Style selector="Button.primary" height="40" /></Styles>"#,
+        )
+        .unwrap();
+        let xml = "<Ui title=\"T\"><Styles src=\"theme.xml\" /><Button class=\"primary\">Go</Button></Ui>";
+        let document = Document::parse_with_base(xml, "inline".into(), Some(&dir)).unwrap();
+        assert_eq!(document.styles.len(), 1);
+        let button = &document.root.children[0];
+        assert_eq!(button.attr("height"), Some("40"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parse_8000_lines_stays_under_50ms() {
+        fn build(rows: usize) -> String {
+            let mut s = String::from("<Ui title=\"perf\">\n");
+            for i in 0..rows {
+                s.push_str(&format!(
+                    "  <Row id=\"r{i}\" spacing=\"8\"><Text>row {i}</Text>\
+                     <Button class=\"ghost\" on_click=\"increment:clicks\">go</Button></Row>\n"
+                ));
+            }
+            s.push_str("</Ui>\n");
+            s
+        }
+        let small = build(500);
+        let large = build(8_000);
+
+        // Parser-only budget: 50 ms on 8000 rows (best of five).
+        let parse_best = |xml: &str| -> Duration {
+            let mut best = Duration::MAX;
+            for _ in 0..5 {
+                let start = Instant::now();
+                let parsed = crate::xmlp::Document::parse(xml).unwrap();
+                std::hint::black_box(parsed.root_element().line());
+                best = best.min(start.elapsed());
+            }
+            best
+        };
+        let small_parser = parse_best(&small);
+        let large_parser = parse_best(&large);
+
+        // Full pipeline: linearity guard only (ratio), no hard wall-clock.
+        let full_best = |xml: &str| -> Duration {
+            let mut best = Duration::MAX;
+            for _ in 0..5 {
+                let start = Instant::now();
+                let document = Document::parse(xml).unwrap();
+                std::hint::black_box(document.node_count());
+                best = best.min(start.elapsed());
+            }
+            best
+        };
+        let small_full = full_best(&small);
+        let large_full = full_best(&large);
+
+        let ratio = large_full.as_secs_f64() / small_full.as_secs_f64().max(1e-9);
+        eprintln!(
+            "[perf] parser 500={small_parser:?} 8000={large_parser:?}; \
+             full 500={small_full:?} 8000={large_full:?}; size 16x -> time {ratio:.1}x (linear=16x, quadratic=256x)"
+        );
+        assert!(
+            large_parser.as_secs_f64() < 0.05,
+            "8000 rows parser took {large_parser:?}; budget is 50 ms"
+        );
+        assert!(
+            ratio < 48.0,
+            "full pipeline scaling regressed: 16x input took {ratio:.1}x time (quadratic would be 256x)"
         );
     }
 }

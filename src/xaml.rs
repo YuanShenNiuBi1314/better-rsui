@@ -3,10 +3,22 @@
 //! The goal is honest coverage: a documented subset of WPF XAML is translated
 //! into the native document tree, and everything outside the subset produces a
 //! warning with a line number instead of a silently wrong layout.
+//!
+//! Supported XAML compat shims:
+//! * `xmlns` / `xmlns:x` declarations and other namespace prefixes are ignored;
+//! * `x:Name` maps to the native `id` attribute;
+//! * `Grid.Row` / `Grid.Column` (and the `*Span` variants) map to grid
+//!   position attributes;
+//! * property element syntax such as `<Button.Content>` has basic support;
+//! * `Width` / `Height` / `Margin` are mapped onto native layout attributes;
+//! * `Style="primary"` / `Style="{StaticResource primary}"` maps to `class`;
+//! * `{ThemeResource …}` / `{StaticResource …}` expressions are expanded by
+//!   [`crate::themetokens`] during document finalization.
 
 use crate::xml::{Document, Node, NodeKind, validation_error};
 use crate::{Error, Result};
 use std::collections::BTreeMap;
+use std::path::Path;
 
 const XAML_NS: &str = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
 const XAML_LANG_NS: &str = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -28,6 +40,16 @@ impl Document {
     /// Returns an XML syntax error, or a validation error naming the first
     /// unsupported construct.
     pub fn parse_xaml_named(xaml: &str, source_name: impl Into<String>) -> Result<Self> {
+        Self::parse_xaml_base(xaml, source_name, None)
+    }
+
+    /// Internal XAML entry that keeps a base directory for relative
+    /// `<Styles src="…">` resolution (used by file loading).
+    pub(crate) fn parse_xaml_base(
+        xaml: &str,
+        source_name: impl Into<String>,
+        base_dir: Option<&Path>,
+    ) -> Result<Self> {
         let source_name = source_name.into();
         if xaml.contains("<!DOCTYPE") || xaml.contains("<!ENTITY") {
             return Err(validation_error(
@@ -61,14 +83,9 @@ impl Document {
             root.attributes
                 .insert("size".into(), format!("{width}x{height}"));
         }
-        crate::xml::validate_document(&root, &source_name)?;
-        Ok(Self {
-            root,
-            styles: Vec::new(),
-            warnings,
-            source_name,
-            base_dir: None,
-        })
+        // Shared pipeline: extract `<Styles>`/`<Token>`, expand tokens, merge
+        // stylesheet rules and validate (the same path as native XML).
+        Self::finalize(root, source_name, base_dir, warnings)
     }
 }
 
@@ -86,18 +103,14 @@ fn translate(
 ) -> Result<Node> {
     let line = line_of(element, document);
     let tag = element.tag_name().name();
+    // Namespace prefixes are part of XAML bookkeeping, not the widget identity:
+    // tolerate non-XAML namespaces with a warning instead of rejecting the page.
     if let Some(namespace) = element.tag_name().namespace()
         && namespace != XAML_NS
+        && namespace != XAML_LANG_NS
         && !namespace.is_empty()
     {
-        return Err(validation_error(
-            source_name,
-            line,
-            format!(
-                "custom XAML namespace `{namespace}` on <{tag}> is not supported; \
-                 register a Rust widget instead"
-            ),
-        ));
+        warn(warnings, line, "xmlns", format!("custom namespace `{namespace}` ignored"));
     }
     let kind = kind_for(tag).ok_or_else(|| {
         validation_error(
@@ -107,21 +120,65 @@ fn translate(
         )
     })?;
 
+    // Reserved blocks (`<Styles>`, `<Style>`, `<Token>`) carry native dialect
+    // attributes verbatim; they are removed again by `extract_styles` and must
+    // not go through XAML PascalCase mapping.
+    if matches!(kind, NodeKind::Styles | NodeKind::Style | NodeKind::Slot) {
+        let attributes = element
+            .attributes()
+            .map(|attribute| {
+                (
+                    attribute.name().to_ascii_lowercase(),
+                    attribute.value().to_owned(),
+                )
+            })
+            .collect();
+        let text = element
+            .children()
+            .filter(crate::xmlp::Node::is_text)
+            .filter_map(|node| node.text())
+            .collect::<Vec<_>>()
+            .join("")
+            .trim()
+            .to_owned();
+        let children = element
+            .children()
+            .filter(crate::xmlp::Node::is_element)
+            .map(|child| translate(child, document, source_name, warnings, false))
+            .collect::<Result<Vec<_>>>()?;
+        return Ok(Node::new(kind, attributes, children, text, line));
+    }
+
     let mut attributes: BTreeMap<String, String> = BTreeMap::new();
     let mut pending_visibility: Option<String> = None;
     let mut orientation = None;
     for attribute in element.attributes() {
-        if attribute.namespace() == Some(XMLNS_NS) || attribute.name() == "xmlns" {
+        let namespace = attribute.namespace();
+        if namespace == Some(XMLNS_NS) || attribute.name() == "xmlns" {
             continue;
         }
         let name = attribute.name();
         let value = attribute.value();
+        // `x:Name` maps to the native `id`; every other `x:`-prefixed
+        // attribute is XAML bookkeeping and is ignored.
+        if namespace == Some(XAML_LANG_NS) {
+            if name == "Name" {
+                attributes.insert("id".into(), value.trim().to_owned());
+            }
+            continue;
+        }
+        if namespace.is_some() {
+            continue;
+        }
         if name == "Orientation" {
             orientation = Some(value.trim().to_owned());
             continue;
         }
-        if name == "Name" && attribute.namespace() == Some(XAML_LANG_NS) {
-            attributes.insert("id".into(), value.trim().to_owned());
+        // `Style="primary"` or `Style="{StaticResource primary}"` → `class`.
+        if name == "Style" {
+            if let Some(class) = style_class(value) {
+                attributes.insert("class".into(), class);
+            }
             continue;
         }
         match map_attribute(kind, name, value, line, warnings, is_root) {
@@ -151,44 +208,74 @@ fn translate(
         .to_owned();
 
     let mut children = Vec::new();
+    // Element children pulled out of a content property element
+    // (`<Border.Child>…</Border.Child>`) are appended after direct children.
+    let mut property_children: Vec<Node> = Vec::new();
     for child in element.children().filter(crate::xmlp::Node::is_element) {
         let child_tag = child.tag_name().name();
-        // Property elements such as Grid.RowDefinitions configure the parent.
-        if child_tag.contains('.') {
-            apply_property_element(
-                &mut attributes,
-                child_tag,
-                child,
-                document,
-                source_name,
-                warnings,
-            )?;
+        if let Some(dot) = child_tag.rfind('.') {
+            let property = &child_tag[dot + 1..];
+            match property {
+                // Content properties: `<Button.Content>`, `<TextBlock.Text>`,
+                // `<Border.Child>`, `<Button.Header>` …
+                "Content" | "Header" | "Text" | "Child" => {
+                    let child_text = child
+                        .children()
+                        .filter(crate::xmlp::Node::is_text)
+                        .filter_map(|node| node.text())
+                        .collect::<Vec<_>>()
+                        .join("")
+                        .trim()
+                        .to_string();
+                    if !child_text.is_empty() {
+                        attributes.insert("__content".to_owned(), child_text);
+                    }
+                    for element_child in child.children().filter(crate::xmlp::Node::is_element) {
+                        property_children.push(translate(
+                            element_child,
+                            document,
+                            source_name,
+                            warnings,
+                            false,
+                        )?);
+                    }
+                }
+                "ColumnDefinitions" | "RowDefinitions" => {
+                    apply_property_element(
+                        &mut attributes,
+                        child_tag,
+                        child,
+                        document,
+                        source_name,
+                        warnings,
+                    )?;
+                }
+                other => {
+                    warn(warnings, line, other, "property element");
+                }
+            }
             continue;
         }
         children.push(translate(child, document, source_name, warnings, false)?);
     }
+    children.extend(property_children);
 
-    // Content properties that XAML allows as a child element.
-    if text.is_empty()
-        && let Some(content) = attributes.remove("__content")
-    {
-        attributes.insert("text".into(), content);
+    // Content properties that XAML allows as a child element. The engine reads
+    // widget captions from `node.text`, so the content lands there directly.
+    let mut body_text = text;
+    if body_text.is_empty() {
+        if let Some(content) = attributes.remove("__content") {
+            body_text = content;
+        }
     }
     // XAML writes the caption of items and tabs in `Content`/`Header`.
-    let caption = attributes.get("text").cloned().or_else(|| {
-        if text.is_empty() {
-            None
-        } else {
-            Some(text.clone())
-        }
-    });
-    if let Some(caption) = caption {
+    if !body_text.is_empty() {
         match kind {
             NodeKind::Option => {
-                attributes.entry("value".into()).or_insert(caption);
+                attributes.entry("value".into()).or_insert(body_text.clone());
             }
             NodeKind::Tab => {
-                attributes.entry("title".into()).or_insert(caption);
+                attributes.entry("title".into()).or_insert(body_text.clone());
             }
             _ => {}
         }
@@ -198,7 +285,7 @@ fn translate(
         attributes.insert("variant".to_owned(), "secondary".to_owned());
     }
 
-    let body = Node::new(kind, attributes, children, text, line);
+    let body = Node::new(kind, attributes, children, body_text, line);
     let Some(expression) = pending_visibility else {
         return Ok(body);
     };
@@ -209,6 +296,29 @@ fn translate(
         String::new(),
         line,
     ))
+}
+
+/// Maps a `Style` attribute value to a native class name.
+fn style_class(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(inner) = trimmed.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+        // `{StaticResource primary}` / `{DynamicResource primary}`: the token
+        // name after the resource kind becomes the class name.
+        let name = inner.split_whitespace().nth(1).unwrap_or(inner).trim();
+        return (!name.is_empty()).then(|| name.to_owned());
+    }
+    Some(trimmed.to_owned())
+}
+
+/// Whether the value is a resource reference left for token expansion.
+fn is_resource_expr(value: &str) -> bool {
+    let trimmed = value.trim();
+    trimmed.starts_with("{ThemeResource")
+        || trimmed.starts_with("{StaticResource")
+        || trimmed.starts_with("{DynamicResource")
 }
 
 /// Maps a length attribute, silently dropping `Auto` and other non-pixels.
@@ -242,6 +352,11 @@ fn color_or_warn(
     line: usize,
     warnings: &mut Vec<String>,
 ) -> Mapped {
+    // Resource expressions are preserved verbatim; token expansion happens
+    // during document finalization, after translation.
+    if is_resource_expr(raw) {
+        return Mapped::Set(key, raw.trim().to_owned());
+    }
     convert_color(raw).map_or_else(
         || {
             warn(warnings, line, name, raw);
@@ -290,10 +405,17 @@ fn map_attribute(
         "Padding" => parse_thickness(trimmed).map_or(Mapped::Ignored, |number| {
             Mapped::Set("padding", format!("{number}"))
         }),
-        "Margin" if kind == NodeKind::Card => parse_thickness(trimmed)
-            .map_or(Mapped::Ignored, |number| {
+        // WPF `Margin` is outer spacing. Cards consume `padding`; other
+        // widgets record the four-sided box under `margin` for layout layers.
+        "Margin" => match kind {
+            NodeKind::Card => parse_thickness(trimmed).map_or(Mapped::Ignored, |number| {
                 Mapped::Set("padding", format!("{number}"))
             }),
+            _ => parse_thickness_box(trimmed).map_or(Mapped::Ignored, |sides| {
+                let parts: Vec<String> = sides.iter().map(|value| format!("{value}")).collect();
+                Mapped::Set("margin", parts.join(","))
+            }),
+        },
         // `Text` on an editor is data binding; on a label it is the caption.
         "Text" | "Content" | "Header"
             if matches!(kind, NodeKind::TextInput | NodeKind::TextArea) =>
@@ -305,7 +427,7 @@ fn map_attribute(
         }
         "Text" | "Content" | "Header" => binding_path(trimmed).map_or_else(
             || Mapped::Set("__content", decode_entities(trimmed)),
-            |path| Mapped::Set("text", format!("{{{{{path}}}}}")),
+            |path| Mapped::Set("__content", format!("{{{{{path}}}}}")),
         ),
         // WPF buttons are neutral by default; `IsDefault` marks the primary action.
         "IsDefault" if kind == NodeKind::Button => Mapped::Set(
@@ -357,6 +479,8 @@ fn map_attribute(
         },
         "Grid.Row" => Mapped::Set("row", trimmed.to_owned()),
         "Grid.Column" => Mapped::Set("col", trimmed.to_owned()),
+        "Grid.RowSpan" => Mapped::Set("rowspan", trimmed.to_owned()),
+        "Grid.ColumnSpan" => Mapped::Set("colspan", trimmed.to_owned()),
         "PlaceholderText" => Mapped::Set("placeholder", trimmed.to_owned()),
         "Name" => Mapped::Set("id", trimmed.to_owned()),
         "ColumnDefinitions" => Mapped::Set("columns", track_list(trimmed)),
@@ -439,6 +563,11 @@ fn track_token(raw: &str) -> String {
 
 fn kind_for(tag: &str) -> Option<NodeKind> {
     match tag {
+        // Reserved blocks removed by `extract_styles`; kept in the tree until
+        // document finalization so `<Styles src>` and `<Token>` work in XAML.
+        "Styles" => Some(NodeKind::Styles),
+        "Style" => Some(NodeKind::Style),
+        "Token" => Some(NodeKind::Slot),
         "Window" | "Page" | "UserControl" | "Application" | "StackPanel" | "WrapPanel"
         | "DockPanel" | "Canvas" => Some(NodeKind::Column),
         "Grid" => Some(NodeKind::Grid),
@@ -480,14 +609,26 @@ fn parse_length(raw: &str) -> Option<f32> {
 }
 
 fn parse_thickness(raw: &str) -> Option<f32> {
-    let parts: Vec<f32> = raw.split(',').filter_map(parse_length).collect();
+    parse_thickness_box(raw).map(|parts| parts.into_iter().fold(0.0, f32::max))
+}
+
+/// Parses a WPF thickness (`"8"`, `"8,4"`, `"8,4,8,4"` or space separated)
+/// into up to four sides: left, top, right, bottom.
+fn parse_thickness_box(raw: &str) -> Option<[f32; 4]> {
+    let parts: Vec<f32> = raw
+        .split([',', ' ', '\t'])
+        .filter_map(parse_length)
+        .collect();
     if parts.is_empty() {
         return None;
     }
-    // Approximate the four-sided thickness by its largest side.
-    parts.into_iter().fold(None, |acc: Option<f32>, value| {
-        Some(acc.map_or(value, |current| current.max(value)))
-    })
+    let sides = match parts.as_slice() {
+        [all] => [*all; 4],
+        [h, v] => [*h, *v, *h, *v],
+        [l, t, r, b] => [*l, *t, *r, *b],
+        _ => return None,
+    };
+    Some(sides)
 }
 
 fn binding_path(raw: &str) -> Option<String> {
@@ -528,8 +669,9 @@ fn decode_entities(raw: &str) -> String {
         .replace("&apos;", "'")
 }
 
-fn warn(warnings: &mut Vec<String>, line: usize, name: &str, value: &str) {
-    let value: String = value.chars().take(40).collect();
+fn warn(warnings: &mut Vec<String>, line: usize, name: &str, value: impl Into<String>) {
+    let mut value: String = value.into();
+    value.truncate(40);
     warnings.push(format!("line {line}: ignored `{name}=\"{value}\"`"));
 }
 
@@ -627,7 +769,7 @@ mod tests {
         assert_eq!(panel.children[0].attr("bind"), Some("user_name"));
         assert_eq!(panel.children[1].attr("bind"), Some("enabled"));
         assert_eq!(panel.children[2].attr("on_click"), Some("save"));
-        assert_eq!(panel.children[2].attr("text"), Some("Save"));
+        assert_eq!(panel.children[2].text, "Save");
     }
 
     #[test]
@@ -670,5 +812,87 @@ mod tests {
         assert_eq!(node.attr("when"), Some("show_hint"));
         assert_eq!(node.children[0].kind, NodeKind::Text);
         assert_eq!(node.children[0].attr("id"), Some("hint"));
+    }
+
+    #[test]
+    fn xaml_ignores_namespace_prefixes_and_maps_grid_position() {
+        let document = Document::parse_xaml(
+            r#"<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:local="clr-namespace:Demo"
+                     Title="Pos" Width="600" Height="400">
+              <Grid>
+                <Border local:Tag="keep" Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2">
+                  <TextBlock x:Name="side" Text="Side" Margin="12,8" />
+                </Border>
+              </Grid>
+            </Window>"#,
+        )
+        .unwrap();
+        let grid = &document.root.children[0];
+        let card = &grid.children[0];
+        assert_eq!(card.attr("row"), Some("1"));
+        assert_eq!(card.attr("col"), Some("2"));
+        assert_eq!(card.attr("colspan"), Some("2"));
+        let text = &card.children[0];
+        assert_eq!(text.attr("id"), Some("side"));
+        // Margin on a non-card records the four-sided box under `margin`.
+        assert!(text.attr("margin").is_some());
+    }
+
+    #[test]
+    fn property_element_content_is_attached_to_parent() {
+        let document = Document::parse_xaml(
+            r#"<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="P" Width="400" Height="300">
+              <Button x:Name="ok" Click="save">
+                <Button.Content>OK</Button.Content>
+              </Button>
+            </Window>"#,
+        )
+        .unwrap();
+        let button = &document.root.children[0];
+        assert_eq!(button.attr("id"), Some("ok"));
+        assert_eq!(button.text, "OK");
+    }
+
+    #[test]
+    fn xaml_styles_src_resolves_against_file_dir() {
+        let dir = std::env::temp_dir().join(format!("ws12-xaml-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let css = dir.join("theme.xaml");
+        std::fs::write(
+            &css,
+            r##"<Styles><Style selector="Button.primary" height="40" /></Styles>"##,
+        )
+        .unwrap();
+        let page = dir.join("page.xaml");
+        std::fs::write(
+            &page,
+            r##"<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="T" Width="400" Height="300"><Styles src="theme.xaml" /><Button Style="primary">Go</Button></Window>"##,
+        )
+        .unwrap();
+        let document = Document::load(&page).unwrap();
+        let button = &document.root.children[0];
+        assert_eq!(button.attr("height"), Some("40"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn style_attribute_becomes_class_and_tokens_expand() {
+        let document = Document::parse_xaml(
+            r##"<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="T" Width="400" Height="300">
+              <Styles>
+                <Token name="brand" value="#FF6495ED" />
+                <Style selector="Button.primary" height="40" />
+              </Styles>
+              <Button Style="primary" Background="{StaticResource brand}" Foreground="{ThemeResource TextBrush}">Go</Button>
+            </Window>"##,
+        )
+        .unwrap();
+        let button = &document.root.children[0];
+        assert_eq!(button.attr("class"), Some("primary"));
+        assert_eq!(button.attr("background"), Some("#FF6495ED"));
+        assert_eq!(button.attr("color"), Some("text"));
+        assert_eq!(button.attr("height"), Some("40"));
     }
 }
