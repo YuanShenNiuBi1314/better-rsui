@@ -291,21 +291,34 @@ pub fn compile_to_library(xml: &str, source_name: &str, out_dir: &Path, tag: &st
 
 /// Loads a page snapshot from a compiled shared library.
 ///
+/// The snapshot bytes are copied out of the library and the module is
+/// unloaded again before this function returns, so repeated hot reloads do
+/// not pin every historical compile generation in the process.
+///
 /// # Safety
 /// The library must have been produced by [`compile_to_library`] (or
-/// [`cdylib_source`]); the bytes are read while the library stays loaded.
+/// [`cdylib_source`]) and must not be unloaded by anyone else while the call
+/// runs.
 ///
 /// # Errors
 /// Returns a validation error when the library cannot be loaded or decoded.
-#[cfg(windows)]
 #[allow(unsafe_code)]
 pub unsafe fn load_library(path: &Path) -> Result<Document> {
+    let bytes = unsafe { snapshot_bytes(path)? };
+    decode(&bytes)
+}
+
+/// Copies the exported snapshot into owned memory and unloads the module.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+unsafe fn snapshot_bytes(path: &Path) -> Result<Vec<u8>> {
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn LoadLibraryW(name: *const u16) -> *mut c_void;
         fn GetProcAddress(module: *mut c_void, name: *const u8) -> *const c_void;
+        fn FreeLibrary(module: *mut c_void) -> i32;
     }
     let wide: Vec<u16> = path
         .as_os_str()
@@ -324,6 +337,8 @@ pub unsafe fn load_library(path: &Path) -> Result<Document> {
     // SAFETY: the symbol name is NUL-terminated.
     let symbol = unsafe { GetProcAddress(module, c"better_rsui_page".as_ptr().cast()) };
     if symbol.is_null() {
+        // SAFETY: `module` was loaded by us above.
+        unsafe { FreeLibrary(module) };
         return Err(Error::Validation {
             source_name: path.display().to_string(),
             line: 0,
@@ -335,16 +350,88 @@ pub unsafe fn load_library(path: &Path) -> Result<Document> {
     let mut length = 0usize;
     // SAFETY: `length` is a valid writable pointer for the duration of the call.
     let pointer = unsafe { entry(&mut length) };
-    if pointer.is_null() {
+    if pointer.is_null() || length == 0 {
+        // SAFETY: `module` was loaded by us above.
+        unsafe { FreeLibrary(module) };
         return Err(Error::Validation {
             source_name: path.display().to_string(),
             line: 0,
             message: "page library returned a null snapshot".into(),
         });
     }
-    // SAFETY: the library owns the static data and stays loaded for the read.
-    let bytes = unsafe { std::slice::from_raw_parts(pointer, length) };
-    decode(bytes)
+    // SAFETY: the library owns the static data; it is still loaded here.
+    let owned = unsafe { std::slice::from_raw_parts(pointer, length) }.to_vec();
+    // SAFETY: last use of the module; owned bytes no longer reference it.
+    unsafe { FreeLibrary(module) };
+    Ok(owned)
+}
+
+/// Copies the exported snapshot into owned memory and unloads the module.
+#[cfg(all(unix, not(target_os = "macos")))]
+#[allow(unsafe_code)]
+unsafe fn snapshot_bytes(path: &Path) -> Result<Vec<u8>> {
+    use std::ffi::c_void;
+    use std::os::unix::ffi::OsStrExt;
+    #[cfg(target_os = "linux")]
+    #[link(name = "dl")]
+    unsafe extern "C" {
+        fn dlopen(file: *const c_char, mode: c_int) -> *mut c_void;
+        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+        fn dlclose(handle: *mut c_void) -> c_int;
+    }
+    #[cfg(all(unix, not(target_os = "linux"), not(target_os = "macos")))]
+    unsafe extern "C" {
+        fn dlopen(file: *const c_char, mode: c_int) -> *mut c_void;
+        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+        fn dlclose(handle: *mut c_void) -> c_int;
+    }
+    use std::os::raw::{c_char, c_int};
+    const RTLD_NOW: c_int = 2;
+    const RTLD_LOCAL: c_int = 0;
+    let file = std::ffi::CString::new(path.as_os_str().as_bytes()).map_err(|_| Error::Validation {
+        source_name: path.display().to_string(),
+        line: 0,
+        message: "page library path contains a NUL byte".into(),
+    })?;
+    // SAFETY: `file` is NUL-terminated.
+    let handle = unsafe { dlopen(file.as_ptr(), RTLD_NOW | RTLD_LOCAL) };
+    if handle.is_null() {
+        return Err(Error::Validation {
+            source_name: path.display().to_string(),
+            line: 0,
+            message: "page library failed to load".into(),
+        });
+    }
+    // SAFETY: the symbol name is NUL-terminated.
+    let symbol = unsafe { dlsym(handle, c"better_rsui_page".as_ptr()) };
+    if symbol.is_null() {
+        // SAFETY: `handle` was opened by us above.
+        unsafe { dlclose(handle) };
+        return Err(Error::Validation {
+            source_name: path.display().to_string(),
+            line: 0,
+            message: "page library does not export better_rsui_page".into(),
+        });
+    }
+    // SAFETY: the exported function has this exact signature.
+    let entry: unsafe extern "C" fn(*mut usize) -> *const u8 = unsafe { std::mem::transmute(symbol) };
+    let mut length = 0usize;
+    // SAFETY: `length` is a valid writable pointer for the duration of the call.
+    let pointer = unsafe { entry(&mut length) };
+    if pointer.is_null() || length == 0 {
+        // SAFETY: `handle` was opened by us above.
+        unsafe { dlclose(handle) };
+        return Err(Error::Validation {
+            source_name: path.display().to_string(),
+            line: 0,
+            message: "page library returned a null snapshot".into(),
+        });
+    }
+    // SAFETY: the library owns the static data; it is still loaded here.
+    let owned = unsafe { std::slice::from_raw_parts(pointer, length) }.to_vec();
+    // SAFETY: last use of the module; owned bytes no longer reference it.
+    unsafe { dlclose(handle) };
+    Ok(owned)
 }
 
 #[cfg(test)]

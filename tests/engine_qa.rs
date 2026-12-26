@@ -1,6 +1,6 @@
 //! Engine headless QA integration tests: synthetic clicks, navigation and
 //! offscreen snapshot baseline comparison.
-#![cfg(all(windows, feature = "engine"))]
+#![cfg(feature = "engine")]
 
 use better_rsui::engine::qa::QaSession;
 use better_rsui::engine::snapshot::check_baseline;

@@ -194,24 +194,39 @@ pub fn combo_choices(node: &Node) -> Vec<Choice> {
     choices
 }
 
-/// Reads the list items bound to a `<For>` / `<Table>` node.
+/// One expanded row of a `<For>` / `<Table>` loop.
+#[derive(Clone, Debug, Default)]
+pub struct LoopItem {
+    /// Scalar value (`{{item}}`): the whole row for legacy CSV lists, or the
+    /// first column for record lists.
+    pub value: String,
+    /// Named columns (`{{item.<field>}}`) when the node declares `fields`.
+    pub fields: Vec<(String, String)>,
+}
+
+/// Reads the list rows bound to a `<For>` / `<Table>` node.
 ///
-/// The engine state stores flat string variables, so a bound list is read as a
-/// CSV (`items="a,b,c"` works the same way). Record-field items are expanded
-/// by the native runtime; this engine-only path binds the scalar `item`.
+/// Two data shapes are supported:
+///
+/// * Legacy scalar lists: `items="a,b,c"` (or a `bind` variable holding a
+///   comma-separated list). Each entry binds `{{item}}`.
+/// * Record lists: a `fields="id,title,state"` attribute where the bound
+///   variable holds newline-separated rows and each row holds `|`-separated
+///   columns. Each column additionally binds `{{item.<field>}}`.
+///
+/// When no `fields` attribute is present but the bound value contains
+/// newlines, the value is treated as one scalar item per line.
 #[must_use]
-pub fn for_items(node: &Node, state: &UiState) -> Vec<String> {
-    if let Some(key) = attr(node, "bind") {
-        if let Some(raw) = state.vars.get(key) {
-            return raw
-                .split(',')
-                .map(str::trim)
-                .filter(|entry| !entry.is_empty())
-                .map(str::to_owned)
-                .collect();
-        }
-    }
-    attr(node, "items")
+pub fn for_records(node: &Node, state: &UiState) -> Vec<LoopItem> {
+    let raw: Option<String> = if let Some(key) = attr(node, "bind") {
+        state.vars.get(key).cloned()
+    } else {
+        attr(node, "items").map(str::to_owned)
+    };
+    let Some(raw) = raw else {
+        return Vec::new();
+    };
+    let field_names: Vec<String> = attr(node, "fields")
         .map(|list| {
             list.split(',')
                 .map(str::trim)
@@ -219,7 +234,78 @@ pub fn for_items(node: &Node, state: &UiState) -> Vec<String> {
                 .map(str::to_owned)
                 .collect()
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    if field_names.is_empty() {
+        let separator = if raw.contains('\n') { '\n' } else { ',' };
+        return raw
+            .split(separator)
+            .map(str::trim)
+            .filter(|entry| !entry.is_empty())
+            .map(|entry| LoopItem {
+                value: entry.to_owned(),
+                fields: Vec::new(),
+            })
+            .collect();
+    }
+    raw.split('\n')
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            let columns: Vec<&str> = line.split('|').map(str::trim).collect();
+            let fields = field_names
+                .iter()
+                .enumerate()
+                .map(|(index, name)| {
+                    (name.clone(), columns.get(index).copied().unwrap_or("").to_owned())
+                })
+                .collect();
+            LoopItem {
+                value: columns.first().copied().unwrap_or("").to_owned(),
+                fields,
+            }
+        })
+        .collect()
+}
+
+/// Reads the scalar list items bound to a `<For>` / `<Table>` node.
+#[must_use]
+pub fn for_items(node: &Node, state: &UiState) -> Vec<String> {
+    for_records(node, state)
+        .into_iter()
+        .map(|item| item.value)
+        .collect()
+}
+
+fn bind_loop_vars(
+    state: &mut UiState,
+    saved: &mut Vec<(String, Option<String>)>,
+    item_name: &str,
+    item: &LoopItem,
+    index: usize,
+) {
+    let mut put = |key: String, value: String| {
+        let previous = state.vars.insert(key.clone(), value);
+        saved.push((key, previous));
+    };
+    put(item_name.to_owned(), item.value.clone());
+    put(format!("{item_name}.index"), index.to_string());
+    put(format!("{item_name}.value"), item.value.clone());
+    for (field, value) in &item.fields {
+        put(format!("{item_name}.{field}"), value.clone());
+    }
+}
+
+fn restore_loop_vars(state: &mut UiState, saved: Vec<(String, Option<String>)>) {
+    for (key, previous) in saved {
+        match previous {
+            Some(value) => {
+                state.vars.insert(key, value);
+            }
+            None => {
+                state.vars.remove(&key);
+            }
+        }
+    }
 }
 
 /// Parses `context` / `context_label` into `(label, action)` menu entries.
@@ -971,7 +1057,7 @@ fn for_loop(
     y: f32,
     width: f32,
 ) -> f32 {
-    let items = for_items(node, state);
+    let items = for_records(node, state);
     if items.is_empty() {
         if let Some(empty) = attr(node, "empty") {
             let pal = layout::palette(state);
@@ -985,31 +1071,12 @@ fn for_loop(
     let spacing = num(node, "spacing", 8.0);
     let mut cursor = y;
     for (index, item) in items.iter().enumerate() {
-        // Bind the per-item variables, render the template, then restore.
-        let saved = [
-            (item_name.clone(), state.vars.insert(item_name.clone(), item.clone())),
-            (
-                format!("{item_name}.index"),
-                state.vars.insert(format!("{item_name}.index"), index.to_string()),
-            ),
-            (
-                format!("{item_name}.value"),
-                state.vars.insert(format!("{item_name}.value"), item.clone()),
-            ),
-        ];
+        let mut saved = Vec::with_capacity(3 + item.fields.len());
+        bind_loop_vars(state, &mut saved, &item_name, item, index);
         for child in &node.children {
             cursor = layout::render(painter, state, child, x, cursor, width);
         }
-        for (key, previous) in saved {
-            match previous {
-                Some(value) => {
-                    state.vars.insert(key, value);
-                }
-                None => {
-                    state.vars.remove(&key);
-                }
-            }
-        }
+        restore_loop_vars(state, saved);
         cursor += spacing;
     }
     cursor - spacing
@@ -1023,7 +1090,7 @@ fn table(
     y: f32,
     width: f32,
 ) -> f32 {
-    let items = for_items(node, state);
+    let items = for_records(node, state);
     let mut children = node.children.iter();
     let header = children.next();
     let body: Vec<&Node> = children.collect();
@@ -1037,30 +1104,12 @@ fn table(
     let item_name = attr(node, "item").unwrap_or("item").to_owned();
     let spacing = num(node, "spacing", 4.0);
     for (index, item) in items.iter().enumerate() {
-        let saved = [
-            (item_name.clone(), state.vars.insert(item_name.clone(), item.clone())),
-            (
-                format!("{item_name}.index"),
-                state.vars.insert(format!("{item_name}.index"), index.to_string()),
-            ),
-            (
-                format!("{item_name}.value"),
-                state.vars.insert(format!("{item_name}.value"), item.clone()),
-            ),
-        ];
+        let mut saved = Vec::with_capacity(3 + item.fields.len());
+        bind_loop_vars(state, &mut saved, &item_name, item, index);
         for row in &body {
             cursor = layout::render(painter, state, row, x, cursor, width);
         }
-        for (key, previous) in saved {
-            match previous {
-                Some(value) => {
-                    state.vars.insert(key, value);
-                }
-                None => {
-                    state.vars.remove(&key);
-                }
-            }
-        }
+        restore_loop_vars(state, saved);
         cursor += spacing;
     }
     cursor - spacing
@@ -1511,6 +1560,52 @@ mod tests {
         let per_row = 6;
         assert_eq!(count, 1 + 1 + 300 * per_row);
         assert!(count >= 1_800 && count <= 1_900, "node count {count}");
+    }
+
+    #[test]
+    fn for_records_expands_fields_per_row() {
+        let document = crate::Document::parse(
+            r#"<Page><For bind="items" fields="id,title,state" item="row"><Text>{{row.id}}</Text><Text>{{row.title}}</Text></For></Page>"#,
+        )
+        .unwrap();
+        let mut state = state_with(
+            "items",
+            "H-001|布局引擎|运行中\nH-002|数据表格|已完成\n",
+        );
+        let node = &document.root.children[0];
+        let rows = for_records(node, &state);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].value, "H-001");
+        assert_eq!(rows[0].fields[1], ("title".to_owned(), "布局引擎".to_owned()));
+        assert_eq!(rows[1].fields[2], ("state".to_owned(), "已完成".to_owned()));
+        assert_eq!(expanded_node_count(&document.root, &state), 1 + 1 + 2 * 2);
+        // Scalar list behaviour is untouched for nodes without `fields`.
+        let scalar = crate::Document::parse(
+            r#"<Ui><For bind="items"><Text>{{item}}</Text></For></Ui>"#,
+        )
+        .unwrap();
+        state.vars.insert("items".to_owned(), "a,b,c".to_owned());
+        assert_eq!(for_items(&scalar.root.children[0], &state), vec!["a", "b", "c"]);
+        state.vars.insert("items".to_owned(), "a\nb\nc".to_owned());
+        assert_eq!(for_items(&scalar.root.children[0], &state), vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn heavy_load_and_pick_actions_update_rows_and_selection() {
+        let mut state = UiState::default();
+        layout::fire(&mut state, "heavy:load");
+        let items = state.vars.get("items").cloned().unwrap_or_default();
+        assert_eq!(items.lines().count(), 300);
+        assert!(items.lines().next().unwrap().starts_with("H-001|"));
+        assert_eq!(state.vars.get("rows").map(String::as_str), Some("300"));
+        // Query filter narrows generated rows.
+        state.vars.insert("query".to_owned(), "h-01".to_owned());
+        layout::fire(&mut state, "heavy:load");
+        let filtered = state.vars.get("items").cloned().unwrap_or_default();
+        assert_eq!(filtered.lines().count(), 10);
+        assert_eq!(state.vars.get("rows").map(String::as_str), Some("10"));
+        layout::fire(&mut state, "heavy:pick:H-007");
+        assert_eq!(state.vars.get("picked").map(String::as_str), Some("H-007"));
     }
 
     #[test]

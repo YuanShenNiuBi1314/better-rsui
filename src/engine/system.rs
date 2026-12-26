@@ -313,7 +313,11 @@ fn run(request: &SysRequest, simulate: bool) -> Vec<(String, String)> {
                 #[cfg(windows)]
                 notify_balloon(title, body);
                 #[cfg(not(windows))]
-                eprintln!("sys:notify {title} | {body}");
+                {
+                    if !unix_tool("notify-send", &[title.as_str(), body.as_str()]) {
+                        eprintln!("sys:notify {title} | {body}");
+                    }
+                }
             }
             Vec::new()
         }
@@ -324,7 +328,23 @@ fn run(request: &SysRequest, simulate: bool) -> Vec<(String, String)> {
                 #[cfg(windows)]
                 show_message(*level, title, body);
                 #[cfg(not(windows))]
-                eprintln!("sys:message [{level:?}]: {title} | {body}");
+                {
+                    let icon = match level {
+                        SysLevel::Info => "info",
+                        SysLevel::Warning => "normal",
+                        SysLevel::Error => "critical",
+                    };
+                    let shown = unix_tool(
+                        "zenity",
+                        &["--notification", "--text", &format!("{title}: {body}")],
+                    ) || unix_tool(
+                        "notify-send",
+                        &[&format!("--urgency={icon}"), title.as_str(), body.as_str()],
+                    );
+                    if !shown {
+                        eprintln!("sys:message [{level:?}]: {title} | {body}");
+                    }
+                }
             }
             Vec::new()
         }
@@ -338,8 +358,7 @@ fn run(request: &SysRequest, simulate: bool) -> Vec<(String, String)> {
                 }
                 #[cfg(not(windows))]
                 {
-                    let _ = (title, body);
-                    true
+                    unix_confirm(title, body)
                 }
             };
             vec![(key.clone(), (if confirmed { "true" } else { "false" }).to_owned())]
@@ -354,8 +373,7 @@ fn run(request: &SysRequest, simulate: bool) -> Vec<(String, String)> {
                 }
                 #[cfg(not(windows))]
                 {
-                    let _ = filter;
-                    None
+                    unix_pick_file(false, filter.as_deref(), None)
                 }
             };
             picked.map(|path| vec![(key.clone(), path)]).unwrap_or_default()
@@ -370,13 +388,86 @@ fn run(request: &SysRequest, simulate: bool) -> Vec<(String, String)> {
                 }
                 #[cfg(not(windows))]
                 {
-                    let _ = name;
-                    None
+                    unix_pick_file(true, None, name.as_deref())
                 }
             };
             picked.map(|path| vec![(key.clone(), path)]).unwrap_or_default()
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Unix (X11 / Wayland) dialog & notification helpers
+// ---------------------------------------------------------------------------
+
+/// Runs a desktop helper through `PATH`; reports whether it exited cleanly
+/// (and, for tools that print a value, produced non-empty stdout).
+#[cfg(not(windows))]
+fn unix_capture(program: &str, args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new(program).args(args).output().ok()?;
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    Some(stdout)
+}
+
+#[cfg(not(windows))]
+fn unix_tool(program: &str, args: &[&str]) -> bool {
+    std::process::Command::new(program)
+        .args(args)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+#[cfg(not(windows))]
+fn unix_confirm(title: &str, body: &str) -> bool {
+    for (program, args) in [
+        ("zenity", vec!["--question", "--title", title, "--text", body]),
+        ("kdialog", vec!["--title", title, "--yesno", body]),
+    ] {
+        if let Ok(status) = std::process::Command::new(program)
+            .args(&args)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+        {
+            return status.success();
+        }
+    }
+    eprintln!("sys:confirm (no zenity/kdialog) {title} | {body}");
+    false
+}
+
+#[cfg(not(windows))]
+fn unix_pick_file(save: bool, filter: Option<&str>, suggested: Option<&str>) -> Option<String> {
+    let mut zenity: Vec<String> = vec!["--file-selection".to_owned()];
+    if save {
+        zenity.push("--save".to_owned());
+        zenity.push("--confirm-overwrite".to_owned());
+    }
+    if let Some(name) = suggested {
+        zenity.push(format!("--filename={name}"));
+    }
+    if let Some(filter) = filter {
+        zenity.push(format!("--file-filter={filter}"));
+    }
+    let zenity_args: Vec<&str> = zenity.iter().map(String::as_str).collect();
+    if let Some(out) = unix_capture("zenity", &zenity_args) {
+        if !out.is_empty() {
+            return Some(out);
+        }
+    }
+    let mut kdialog: Vec<String> = vec![
+        if save { "--getsavefilename".to_owned() } else { "--getopenfilename".to_owned() },
+        suggested.unwrap_or("").to_owned(),
+        filter.unwrap_or("*").to_owned(),
+    ];
+    if let Some(name) = suggested {
+        kdialog[1] = name.to_owned();
+    }
+    let kdialog_args: Vec<&str> = kdialog.iter().map(String::as_str).collect();
+    let out = unix_capture("kdialog", &kdialog_args)?;
+    (!out.is_empty()).then_some(out)
 }
 
 // ---------------------------------------------------------------------------

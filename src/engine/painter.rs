@@ -11,6 +11,10 @@ struct RectInstance {
     rect: [f32; 4],
     color: [f32; 4],
     params: [f32; 4],
+    /// Affine linear part `[a, b, c, d]` applied to the element-local offset.
+    xf0: [f32; 4],
+    /// Affine translation compensation `[e, f]` so identity is `[0, 0]`.
+    xf1: [f32; 2],
 }
 
 #[repr(C)]
@@ -21,6 +25,9 @@ struct TextInstance {
     color: [f32; 4],
     /// Auto high-contrast outline: rgb + alpha (`alpha <= 0` disables it).
     outline: [f32; 4],
+    /// Affine linear part `[a, b, c, d]` applied to the glyph-local offset.
+    xf0: [f32; 4],
+    xf1: [f32; 2],
 }
 
 /// Padding (px) added around every glyph quad when the GPU outline is active.
@@ -35,6 +42,8 @@ struct RectIn {
     @location(0) rect: vec4<f32>,
     @location(1) color: vec4<f32>,
     @location(2) params: vec4<f32>,
+    @location(3) xf0: vec4<f32>,
+    @location(4) xf1: vec2<f32>,
 };
 
 struct RectOut {
@@ -53,11 +62,18 @@ fn vs_rect(@builtin(vertex_index) vi: u32, inst: RectIn) -> RectOut {
     );
     let c = corners[vi];
     let pad = 1.0;
-    let p = inst.rect.xy - vec2<f32>(pad) + c * (inst.rect.zw + vec2<f32>(2.0 * pad));
+    let span = inst.rect.zw + vec2<f32>(2.0 * pad);
+    // Element-local offset from the rect's top-left (identity: c*span - pad).
+    let base = c * span - vec2<f32>(pad);
+    let linear = vec2<f32>(
+        inst.xf0.x * base.x + inst.xf0.y * base.y,
+        inst.xf0.z * base.x + inst.xf0.w * base.y,
+    );
+    let p = inst.rect.xy + linear + inst.xf1;
     var out: RectOut;
     out.pos = vec4<f32>(p.x / globals.screen.x * 2.0 - 1.0, 1.0 - p.y / globals.screen.y * 2.0, 0.0, 1.0);
     out.color = inst.color;
-    out.local = p - inst.rect.xy + vec2<f32>(pad);
+    out.local = c * span;
     out.size = inst.rect.zw + vec2<f32>(2.0 * pad);
     out.params = inst.params;
     return out;
@@ -104,6 +120,8 @@ struct TextIn {
     @location(1) uv: vec4<f32>,
     @location(2) color: vec4<f32>,
     @location(3) outline: vec4<f32>,
+    @location(4) xf0: vec4<f32>,
+    @location(5) xf1: vec2<f32>,
 };
 
 struct TextOut {
@@ -120,7 +138,12 @@ fn vs_text(@builtin(vertex_index) vi: u32, inst: TextIn) -> TextOut {
         vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
     );
     let c = corners[vi];
-    let p = inst.rect.xy + c * inst.rect.zw;
+    let base = c * inst.rect.zw;
+    let linear = vec2<f32>(
+        inst.xf0.x * base.x + inst.xf0.y * base.y,
+        inst.xf0.z * base.x + inst.xf0.w * base.y,
+    );
+    let p = inst.rect.xy + linear + inst.xf1;
     var out: TextOut;
     out.pos = vec4<f32>(p.x / globals.screen.x * 2.0 - 1.0, 1.0 - p.y / globals.screen.y * 2.0, 0.0, 1.0);
     out.uv = vec2<f32>(inst.uv.x + c.x * inst.uv.z, inst.uv.y + c.y * inst.uv.w);
@@ -173,6 +196,8 @@ struct ImgIn {
     @location(1) uv: vec4<f32>,
     @location(2) tint: vec4<f32>,
     @location(3) params: vec4<f32>,
+    @location(4) xf0: vec4<f32>,
+    @location(5) xf1: vec2<f32>,
 };
 
 struct ImgOut {
@@ -191,11 +216,16 @@ fn vs_img(@builtin(vertex_index) vi: u32, inst: ImgIn) -> ImgOut {
         vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
     );
     let c = corners[vi];
-    let p = inst.rect.xy + c * inst.rect.zw;
+    let base = c * inst.rect.zw;
+    let linear = vec2<f32>(
+        inst.xf0.x * base.x + inst.xf0.y * base.y,
+        inst.xf0.z * base.x + inst.xf0.w * base.y,
+    );
+    let p = inst.rect.xy + linear + inst.xf1;
     var out: ImgOut;
     out.pos = vec4<f32>(p.x / globals.screen.x * 2.0 - 1.0, 1.0 - p.y / globals.screen.y * 2.0, 0.0, 1.0);
     out.uv = vec2<f32>(inst.uv.x + c.x * inst.uv.z, inst.uv.y + c.y * inst.uv.w);
-    out.local = p - inst.rect.xy;
+    out.local = base;
     out.size = inst.rect.zw;
     out.params = inst.params;
     out.tint = inst.tint;
@@ -224,25 +254,7 @@ fn fs_img(in: ImgOut) -> @location(0) vec4<f32> {
 }
 "#;
 
-const RECT_ATTRS: [wgpu::VertexAttribute; 3] = [
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: 0,
-        shader_location: 0,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: 16,
-        shader_location: 1,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: 32,
-        shader_location: 2,
-    },
-];
-
-const TEXT_ATTRS: [wgpu::VertexAttribute; 4] = [
+const RECT_ATTRS: [wgpu::VertexAttribute; 5] = [
     wgpu::VertexAttribute {
         format: wgpu::VertexFormat::Float32x4,
         offset: 0,
@@ -263,9 +275,14 @@ const TEXT_ATTRS: [wgpu::VertexAttribute; 4] = [
         offset: 48,
         shader_location: 3,
     },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x2,
+        offset: 64,
+        shader_location: 4,
+    },
 ];
 
-const IMG_ATTRS: [wgpu::VertexAttribute; 4] = [
+const TEXT_ATTRS: [wgpu::VertexAttribute; 6] = [
     wgpu::VertexAttribute {
         format: wgpu::VertexFormat::Float32x4,
         offset: 0,
@@ -285,12 +302,55 @@ const IMG_ATTRS: [wgpu::VertexAttribute; 4] = [
         format: wgpu::VertexFormat::Float32x4,
         offset: 48,
         shader_location: 3,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x4,
+        offset: 64,
+        shader_location: 4,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x2,
+        offset: 80,
+        shader_location: 5,
+    },
+];
+
+const IMG_ATTRS: [wgpu::VertexAttribute; 6] = [
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x4,
+        offset: 0,
+        shader_location: 0,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x4,
+        offset: 16,
+        shader_location: 1,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x4,
+        offset: 32,
+        shader_location: 2,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x4,
+        offset: 48,
+        shader_location: 3,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x4,
+        offset: 80,
+        shader_location: 4,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x2,
+        offset: 96,
+        shader_location: 5,
     },
 ];
 
 fn rect_instance_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
-        array_stride: 48,
+        array_stride: 72,
         step_mode: wgpu::VertexStepMode::Instance,
         attributes: &RECT_ATTRS,
     }
@@ -298,7 +358,7 @@ fn rect_instance_layout() -> wgpu::VertexBufferLayout<'static> {
 
 fn text_instance_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
-        array_stride: 64,
+        array_stride: 88,
         step_mode: wgpu::VertexStepMode::Instance,
         attributes: &TEXT_ATTRS,
     }
@@ -306,7 +366,7 @@ fn text_instance_layout() -> wgpu::VertexBufferLayout<'static> {
 
 fn img_instance_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
-        array_stride: 80,
+        array_stride: 104,
         step_mode: wgpu::VertexStepMode::Instance,
         attributes: &IMG_ATTRS,
     }
@@ -322,6 +382,8 @@ struct ImgInstance {
     /// Index into `Painter::img_textures`.
     tex: u32,
     _pad: [u32; 3],
+    xf0: [f32; 4],
+    xf1: [f32; 2],
 }
 
 struct ImgTexture {
@@ -389,6 +451,10 @@ pub struct Painter {
     pub outline: Option<[f32; 4]>,
     /// Global alpha multiplier applied to every primitive pushed this frame.
     pub alpha: f32,
+    /// Active 2D affine (`[a, b, c, d]`, translation) applied to primitives
+    /// pushed this frame; identity outside page transitions.
+    xf: [f32; 4],
+    xf_t: [f32; 2],
     width: f32,
     height: f32,
     /// Stack of active clip rectangles in logical px (intersected on push).
@@ -677,6 +743,8 @@ impl Painter {
             atlas,
             outline: None,
             alpha: 1.0,
+            xf: [1.0, 0.0, 0.0, 1.0],
+            xf_t: [0.0, 0.0],
             width: 1.0,
             height: 1.0,
             clip_stack: Vec::new(),
@@ -787,6 +855,8 @@ impl Painter {
     pub fn begin(&mut self, queue: &wgpu::Queue, width: f32, height: f32) {
         self.width = width.max(1.0);
         self.height = height.max(1.0);
+        self.xf = [1.0, 0.0, 0.0, 1.0];
+        self.xf_t = [0.0, 0.0];
         self.rects.clear();
         self.texts.clear();
         self.clip_stack.clear();
@@ -806,6 +876,45 @@ impl Painter {
         }
     }
 
+    /// Sets the page-transition affine: each logical point `p` is drawn at
+    /// `M * p + (dx, dy)` where `M = scale * R(rotation) * K(skew)` (rotation
+    /// counter-clockwise in screen space, skew shears x by y). Identity is
+    /// restored by [`clear_transform`](Self::clear_transform) or `begin`.
+    pub fn set_transform(&mut self, scale: f32, rotation: f32, skew: f32, dx: f32, dy: f32) {
+        let (sin, cos) = rotation.sin_cos();
+        // K = [[1, skew], [0, 1]]; R = [[cos, -sin], [sin, cos]]; M = scale * R * K.
+        let a = scale * cos;
+        let b = scale * (cos * skew - sin);
+        let c = scale * sin;
+        let d = scale * (sin * skew + cos);
+        self.xf = [a, b, c, d];
+        self.xf_t = [dx, dy];
+    }
+
+    /// Restores the identity transform.
+    pub fn clear_transform(&mut self) {
+        self.xf = [1.0, 0.0, 0.0, 1.0];
+        self.xf_t = [0.0, 0.0];
+    }
+
+    /// Whether a non-identity transition transform is active.
+    #[must_use]
+    pub fn has_transform(&self) -> bool {
+        self.xf != [1.0, 0.0, 0.0, 1.0] || self.xf_t != [0.0, 0.0]
+    }
+
+    /// Linear part + translation compensation for an element whose local
+    /// origin sits at `(x, y)` on the untransformed page.
+    fn xf_for(&self, x: f32, y: f32) -> ([f32; 4], [f32; 2]) {
+        let [a, b, c, d] = self.xf;
+        if a == 1.0 && b == 0.0 && c == 0.0 && d == 1.0 && self.xf_t == [0.0, 0.0] {
+            return ([1.0, 0.0, 0.0, 1.0], [0.0, 0.0]);
+        }
+        let e = a * x + b * y + self.xf_t[0] - x;
+        let f = c * x + d * y + self.xf_t[1] - y;
+        (self.xf, [e, f])
+    }
+
     /// Applies the frame's global alpha to a colour.
     fn tint(&self, color: [f32; 4]) -> [f32; 4] {
         [color[0], color[1], color[2], color[3] * self.alpha]
@@ -821,10 +930,13 @@ impl Painter {
         if scissor[2] == 0 || scissor[3] == 0 {
             return;
         }
+        let (xf0, xf1) = self.xf_for(x, y);
         self.rects.push(RectInstance {
             rect: [x, y, width, height],
             color,
             params: [radius, 0.0, 0.0, 0.0],
+            xf0,
+            xf1,
         });
         self.rect_clip.push(scissor);
         self.commands.push(CacheCommand::Rect {
@@ -853,10 +965,13 @@ impl Painter {
             return;
         }
         let color = self.tint(color);
+        let (xf0, xf1) = self.xf_for(cx - radius, cy - radius);
         self.push_rect(RectInstance {
             rect: [cx - radius, cy - radius, radius * 2.0, radius * 2.0],
             color,
             params: [radius, 0.0, 1.0, 0.0],
+            xf0,
+            xf1,
         });
         self.commands.push(CacheCommand::Glow {
             cx,
@@ -872,6 +987,8 @@ impl Painter {
             rect: [0.0; 4],
             color: [0.0; 4],
             params: [0.0; 4],
+            xf0: [1.0, 0.0, 0.0, 1.0],
+            xf1: [0.0; 2],
         });
         self.commands.push(CacheCommand::Rect {
             x: 0.0,
@@ -897,11 +1014,14 @@ impl Painter {
         color: [f32; 4],
     ) {
         let color = self.tint(color);
+        let (xf0, xf1) = self.xf_for(x, y);
         if let Some(instance) = self.rects.get_mut(slot) {
             *instance = RectInstance {
                 rect: [x, y, width, height],
                 color,
                 params: [radius, 0.0, 0.0, 0.0],
+                xf0,
+                xf1,
             };
         }
         if let Some(&command_slot) = self.reserved.get(slot) {
@@ -928,10 +1048,13 @@ impl Painter {
             return;
         }
         let color = self.tint(color);
+        let (xf0, xf1) = self.xf_for(x, y);
         self.push_rect(RectInstance {
             rect: [x, y, width, height],
             color,
             params: [radius, border, 0.0, 0.0],
+            xf0,
+            xf1,
         });
         self.commands.push(CacheCommand::Stroke {
             x,
@@ -999,6 +1122,7 @@ impl Painter {
                     && rect[1] + rect[3] > clip[1]
                     && rect[1] < clip[1] + clip[3];
                 if visible {
+                    let (xf0, xf1) = self.xf_for(rect[0], rect[1]);
                     self.texts.push(TextInstance {
                         rect,
                         uv: [
@@ -1009,6 +1133,8 @@ impl Painter {
                         ],
                         color,
                         outline,
+                        xf0,
+                        xf1,
                     });
                     self.text_clip.push(scissor);
                 }
@@ -1131,6 +1257,7 @@ impl Painter {
             return;
         }
         let tint = self.tint(tint);
+        let (xf0, xf1) = self.xf_for(x, y);
         self.img_instances.push(ImgInstance {
             rect: [x, y, w, h],
             uv,
@@ -1138,6 +1265,8 @@ impl Painter {
             params: [radius, 0.0, 0.0, 0.0],
             tex,
             _pad: [0; 3],
+            xf0,
+            xf1,
         });
     }
 

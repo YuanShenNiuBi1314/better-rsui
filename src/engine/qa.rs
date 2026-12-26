@@ -281,6 +281,7 @@ impl QaSession {
             height,
             self.state.time,
         );
+        self.state.focusables.clear();
         let document = self.pages.get(&self.current).cloned();
         if let Some(document) = document {
             layout::render(
@@ -884,9 +885,12 @@ mod tests {
             return;
         };
         check_baseline("qa-roundtrip", &snap).expect("baseline check passes");
-        let dir = crate::engine::snapshot::baseline_dir();
-        let path = dir.join("qa-roundtrip.rsui-snap");
+        // Lossless file roundtrip on a scratch path independent of the
+        // platform baseline (baselines tolerate sub-tolerance raster drift).
+        let path = std::env::temp_dir().join("rsui-qa-roundtrip.rsui-snap");
+        snap.save(&path).expect("save roundtrip");
         let loaded = crate::engine::snapshot::Snapshot::load(&path).expect("load roundtrip");
+        let _ = std::fs::remove_file(&path);
         assert_eq!(loaded, snap);
     }
 

@@ -8,6 +8,7 @@
 #![allow(missing_docs)]
 
 use crate::engine::layout::UiState;
+#[cfg(windows)]
 use std::ffi::c_void;
 
 // ---------------------------------------------------------------------------
@@ -17,6 +18,7 @@ use std::ffi::c_void;
 pub const VK_BACK: u32 = 0x08;
 pub const VK_TAB: u32 = 0x09;
 pub const VK_RETURN: u32 = 0x0D;
+pub const VK_ESCAPE: u32 = 0x1B;
 pub const VK_SHIFT: u32 = 0x10;
 pub const VK_CONTROL: u32 = 0x11;
 pub const VK_MENU: u32 = 0x12;
@@ -35,6 +37,7 @@ pub const VK_X: u32 = 0x58;
 const CF_UNICODETEXT: u32 = 13;
 const GMEM_MOVEABLE: u32 = 0x0002;
 
+#[cfg(windows)]
 #[link(name = "user32")]
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -295,6 +298,32 @@ pub fn focused_bind(state: &UiState) -> Option<&str> {
 /// in multiline fields), and Ctrl+A / Ctrl+C / Ctrl+V / Ctrl+X. Returns
 /// `true` when the event was consumed by an editor.
 pub fn handle_key(state: &mut UiState, vk: u32, ctrl: bool, shift: bool) -> bool {
+    // Tab / Shift+Tab cycle keyboard focus through editable fields in layout
+    // order, even when nothing is focused yet.
+    if vk == VK_TAB && !ctrl && !state.focusables.is_empty() {
+        let count = state.focusables.len();
+        let current = state
+            .focus
+            .as_ref()
+            .and_then(|bind| state.focusables.iter().position(|entry| entry == bind));
+        let next = match (current, shift) {
+            (Some(index), false) => (index + 1) % count,
+            (Some(index), true) => (index + count - 1) % count,
+            (None, false) => 0,
+            (None, true) => count - 1,
+        };
+        let bind = state.focusables[next].clone();
+        let value = state.vars.get(&bind).cloned().unwrap_or_default();
+        let editor = state.edits.entry(bind.clone()).or_insert_with(|| Editor::new(&value));
+        editor.cursor = editor.text.len();
+        editor.anchor = None;
+        state.focus = Some(bind);
+        return true;
+    }
+    if vk == VK_ESCAPE && state.focus.is_some() {
+        blur(state);
+        return true;
+    }
     let Some(bind) = state.focus.clone() else {
         return false;
     };
@@ -437,11 +466,12 @@ pub fn nearest_offset(line_text: &str, x: f32, mut advance: impl FnMut(char) -> 
 }
 
 // ---------------------------------------------------------------------------
-// Win32 clipboard
+// Clipboard
 // ---------------------------------------------------------------------------
 
 /// Reads the clipboard as UTF-16 text (`CF_UNICODETEXT`). `None` when the
 /// clipboard is unavailable or holds no text.
+#[cfg(windows)]
 pub fn clipboard_get() -> Option<String> {
     unsafe {
         if OpenClipboard(std::ptr::null_mut()) == 0 {
@@ -471,6 +501,7 @@ pub fn clipboard_get() -> Option<String> {
 
 /// Writes `text` to the clipboard as UTF-16 text. Ownership of the shared
 /// memory block transfers to the clipboard on success.
+#[cfg(windows)]
 pub fn clipboard_set(text: &str) -> bool {
     unsafe {
         if OpenClipboard(std::ptr::null_mut()) == 0 {
@@ -497,6 +528,83 @@ pub fn clipboard_set(text: &str) -> bool {
         CloseClipboard();
         true
     }
+}
+
+// X11 clipboard: shell out to `xclip` (or `xsel`) when present. The palette is
+// tiny, so process spawn only happens on an explicit copy/paste shortcut.
+#[cfg(unix)]
+fn clipboard_tool() -> Option<(&'static str, &'static str)> {
+    let has = |program: &str| {
+        std::env::var_os("PATH").is_some_and(|paths| {
+            std::env::split_paths(&paths).any(|dir| dir.join(program).is_file())
+        })
+    };
+    if has("xclip") {
+        Some(("xclip", "xclip"))
+    } else if has("xsel") {
+        Some(("xsel", "xsel"))
+    } else {
+        None
+    }
+}
+
+/// Reads clipboard text through `xclip`/`xsel`. `None` when no helper is
+/// installed or the clipboard is empty.
+#[cfg(unix)]
+pub fn clipboard_get() -> Option<String> {
+    use std::io::Read;
+    let (program, _) = clipboard_tool()?;
+    let mut command = std::process::Command::new(program);
+    if program == "xclip" {
+        command.args(["-selection", "clipboard", "-o"]);
+    } else {
+        command.args(["--clipboard", "--output"]);
+    }
+    let mut child = command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut output = String::new();
+    child.stdout.take()?.read_to_string(&mut output).ok()?;
+    let _ = child.wait();
+    if output.is_empty() {
+        None
+    } else {
+        Some(output)
+    }
+}
+
+/// Writes clipboard text through `xclip`/`xsel`. Returns `false` when no
+/// helper is installed or the helper failed.
+#[cfg(unix)]
+pub fn clipboard_set(text: &str) -> bool {
+    use std::io::Write;
+    let Some((program, _)) = clipboard_tool() else {
+        return false;
+    };
+    let mut command = std::process::Command::new(program);
+    if program == "xclip" {
+        command.args(["-selection", "clipboard", "-i"]);
+    } else {
+        command.args(["--clipboard", "--input"]);
+    }
+    let Ok(mut child) = command
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        if stdin.write_all(text.as_bytes()).is_err() {
+            let _ = child.kill();
+            return false;
+        }
+    }
+    child.wait().is_ok_and(|status| status.success())
 }
 
 // ---------------------------------------------------------------------------
@@ -653,4 +761,24 @@ mod tests {
         assert!(!handle_key(&mut state, VK_LEFT, false, false));
         assert!(!handle_ime(&mut state, "y"));
     }
+    #[test]
+    fn tab_cycles_focus_in_layout_order() {
+        let mut state = UiState::default();
+        state.focusables = vec!["first".to_owned(), "second".to_owned(), "third".to_owned()];
+        state.vars.insert("second".to_owned(), "two".to_owned());
+        assert!(handle_key(&mut state, VK_TAB, false, false));
+        assert_eq!(state.focus.as_deref(), Some("first"));
+        assert!(handle_key(&mut state, VK_TAB, false, false));
+        assert_eq!(state.focus.as_deref(), Some("second"));
+        assert_eq!(state.edits.get("second").map(|e| e.text.as_str()), Some("two"));
+        // Shift+Tab goes backwards and wraps.
+        assert!(handle_key(&mut state, VK_TAB, false, true));
+        assert_eq!(state.focus.as_deref(), Some("first"));
+        assert!(handle_key(&mut state, VK_TAB, false, true));
+        assert_eq!(state.focus.as_deref(), Some("third"));
+        // Escape leaves the field.
+        assert!(handle_key(&mut state, VK_ESCAPE, false, false));
+        assert!(state.focus.is_none());
+    }
+
 }

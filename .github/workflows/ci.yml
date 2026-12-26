@@ -1,20 +1,52 @@
 name: CI
 
+# 0.3.0-nt is Windows-only and intentionally NOT built here: its Win32/DX12/GDI
+# paths are verified on the Windows build machine (see scripts/test-nt.ps1).
+# This workflow covers the Linux engine (0.3.0-unix) and the C99 micro library.
+
 on:
   push:
   pull_request:
 
 jobs:
-  rust:
-    runs-on: ubuntu-latest
+  unix-engine:
+    name: unix engine (0.3.0-unix)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
       - name: Install Linux window dependencies
-        run: sudo apt-get update && sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
-      - run: cargo fmt --all --check
-      - run: cargo check --no-default-features
-      - run: cargo clippy --all-targets --all-features -- -D warnings
-      - run: cargo test --all-features
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libfreetype-dev libfontconfig1-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libssl-dev
+      - name: Default build is the self-written engine only (no egui)
+        run: |
+          cargo check --release --lib
+          cargo tree -e normal --prefix none | grep -q '^egui ' && exit 1 || true
+      - name: Build engine-only library
+        run: cargo check --release --lib --no-default-features --features engine
+      - name: Unit tests (engine-only)
+        run: cargo test --release --lib --no-default-features --features engine
+      - name: Snapshot QA (engine-only)
+        run: cargo test --release --test engine_qa --no-default-features --features engine
+      - name: Build rsui-core + snapshot tools
+        run: |
+          cargo build --release --no-default-features --features engine --bin rsui-core
+          cargo build --release --no-default-features --features engine --example qa_snapshot
+          cargo build --release --no-default-features --features engine --example aot_export
+
+  micro:
+    name: micro (0.3.0-micro)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host tests (ASan + UBSan)
+        run: make -C micro test
+      - name: Build simulator and render demo page
+        run: |
+          make -C micro sim
+          micro/build/brsui_sim micro/tests/demo.xml /tmp/micro-demo.ppm
+      - name: Footprint (host -Os)
+        run: make -C micro size

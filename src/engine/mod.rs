@@ -11,6 +11,10 @@ pub mod cache;
 pub mod controls;
 pub mod desktop;
 pub mod dynamic;
+#[cfg(windows)]
+pub mod glass;
+#[cfg(unix)]
+#[path = "glass_other.rs"]
 pub mod glass;
 pub mod gpu;
 pub mod input;
@@ -23,7 +27,15 @@ pub mod scroll;
 pub mod snapshot;
 pub mod system;
 pub mod perf;
+#[cfg(windows)]
 pub mod text;
+#[cfg(unix)]
+#[path = "text_unix.rs"]
+pub mod text;
+#[cfg(windows)]
+pub mod window;
+#[cfg(unix)]
+#[path = "window_unix.rs"]
 pub mod window;
 
 /// Headless (off-screen) engine tests for WS12 XAML/style verification.

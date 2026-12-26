@@ -19,9 +19,11 @@ pub fn block_on<F: Future>(future: F) -> F::Output {
 }
 
 /// Windows display handle provider for wgpu's instance descriptor.
+#[cfg(windows)]
 #[derive(Debug)]
 struct WindowsDisplay;
 
+#[cfg(windows)]
 impl raw_window_handle::HasDisplayHandle for WindowsDisplay {
     fn display_handle(
         &self,
@@ -32,6 +34,37 @@ impl raw_window_handle::HasDisplayHandle for WindowsDisplay {
                 raw_window_handle::WindowsDisplayHandle::new(),
             ))
         })
+    }
+}
+
+/// X11 display handle provider: wgpu needs the `Display*` at instance
+/// creation so its Vulkan/GL backends can match the surface's visual.
+#[cfg(unix)]
+#[derive(Debug)]
+struct UnixDisplay {
+    display: *mut std::ffi::c_void,
+    screen: i32,
+}
+
+// SAFETY: the Xlib `Display*` is only read by wgpu during instance creation on
+// the same thread that owns the window; the handle itself is plain data.
+#[cfg(unix)]
+unsafe impl Send for UnixDisplay {}
+#[cfg(unix)]
+unsafe impl Sync for UnixDisplay {}
+
+#[cfg(unix)]
+impl raw_window_handle::HasDisplayHandle for UnixDisplay {
+    fn display_handle(
+        &self,
+    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+        let raw = raw_window_handle::RawDisplayHandle::Xlib(raw_window_handle::XlibDisplayHandle::new(
+            std::ptr::NonNull::new(self.display),
+            self.screen,
+        ));
+        // SAFETY: the display pointer outlives the borrowed handle because the
+        // window (and its X connection) owns it for the whole process.
+        Ok(unsafe { raw_window_handle::DisplayHandle::borrow_raw(raw) })
     }
 }
 
@@ -64,7 +97,9 @@ impl Gpu {
         } else if cfg!(windows) {
             vec![wgpu::Backends::DX12, wgpu::Backends::PRIMARY]
         } else {
-            vec![wgpu::Backends::PRIMARY]
+            // Linux: Vulkan when a driver is available, then OpenGL (Mesa
+            // llvmpipe / Zink) which also works on Xvfb without a GPU.
+            vec![wgpu::Backends::PRIMARY, wgpu::Backends::GL]
         };
         let mut last_error = String::from("no backend available");
         for backends in candidates {
@@ -77,31 +112,85 @@ impl Gpu {
     }
 
     fn try_new(hwnd: isize, hinstance: isize, width: u32, height: u32, backends: wgpu::Backends) -> Result<Self, String> {
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle().with_display_handle(Box::new(WindowsDisplay));
-        descriptor.backends = backends;
-        let instance = wgpu::Instance::new(descriptor);
-        let mut win32 = raw_window_handle::Win32WindowHandle::new(
-            std::num::NonZeroIsize::new(hwnd).ok_or("null hwnd")?,
-        );
-        win32.hinstance = std::num::NonZeroIsize::new(hinstance);
-        let raw = raw_window_handle::RawWindowHandle::Win32(win32);
-        // SAFETY: the HWND comes from our live `Window`, which outlives the surface.
+        #[cfg(windows)]
+        let (instance, raw) = {
+            let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle()
+                .with_display_handle(Box::new(WindowsDisplay));
+            descriptor.backends = backends;
+            let instance = wgpu::Instance::new(descriptor);
+            let mut win32 = raw_window_handle::Win32WindowHandle::new(
+                std::num::NonZeroIsize::new(hwnd).ok_or("null hwnd")?,
+            );
+            win32.hinstance = std::num::NonZeroIsize::new(hinstance);
+            let raw = raw_window_handle::RawWindowHandle::Win32(win32);
+            (instance, raw)
+        };
+        // On X11 `hwnd` carries the XID and `hinstance` the `Display*`.
+        #[cfg(unix)]
+        let (instance, raw) = {
+            let display = hinstance as *mut std::ffi::c_void;
+            if display.is_null() || hwnd == 0 {
+                return Err("null X11 display or window".to_owned());
+            }
+            // SAFETY: `XDefaultScreen` only reads the connection pointer.
+            let screen = unsafe { x11::XDefaultScreen(display) };
+            let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle()
+                .with_display_handle(Box::new(UnixDisplay { display, screen }));
+            descriptor.backends = backends;
+            let instance = wgpu::Instance::new(descriptor);
+            let raw = raw_window_handle::RawWindowHandle::Xlib(raw_window_handle::XlibWindowHandle::new(
+                hwnd as std::os::raw::c_ulong,
+            ));
+            (instance, raw)
+        };
+        let display_handle = {
+            #[cfg(windows)]
+            {
+                raw_window_handle::RawDisplayHandle::Windows(raw_window_handle::WindowsDisplayHandle::new())
+            }
+            #[cfg(unix)]
+            {
+                raw_window_handle::RawDisplayHandle::Xlib(raw_window_handle::XlibDisplayHandle::new(
+                    std::ptr::NonNull::new(hinstance as *mut std::ffi::c_void),
+                    // SAFETY: display pointer validated above.
+                    unsafe { x11::XDefaultScreen(hinstance as *mut std::ffi::c_void) },
+                ))
+            }
+        };
+        // SAFETY: the window and its display connection outlive the surface
+        // because `Gpu` is owned by the app loop together with `Window`.
         let surface = unsafe {
-                        instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
+            instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
                 raw_window_handle: raw,
-                raw_display_handle: Some(raw_window_handle::RawDisplayHandle::Windows(
-                    raw_window_handle::WindowsDisplayHandle::new(),
-                )),
+                raw_display_handle: Some(display_handle),
             })
         }
         .map_err(|error| format!("create_surface: {error}"))?;
-        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-            apply_limit_buckets: false,
-        }))
-        .map_err(|error| format!("request_adapter: {error}"))?;
+        // Try the dedicated adapter first, then a low-power one, and finally
+        // accept a software fallback (llvmpipe / WARP) instead of failing to
+        // start when no hardware GPU is exposed.
+        let attempts = [
+            (wgpu::PowerPreference::HighPerformance, false),
+            (wgpu::PowerPreference::LowPower, false),
+            (wgpu::PowerPreference::LowPower, true),
+        ];
+        let mut last_error = String::new();
+        let mut adapter = None;
+        for (power_preference, force_fallback_adapter) in attempts {
+            match block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference,
+                compatible_surface: Some(&surface),
+                force_fallback_adapter,
+                apply_limit_buckets: false,
+            })) {
+                Ok(found) => {
+                    adapter = Some(found);
+                    break;
+                }
+                Err(error) => last_error = format!("request_adapter: {error}"),
+            }
+        }
+        let adapter = adapter.ok_or(last_error)?;
         let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("better-rsui-engine"),
             required_features: wgpu::Features::empty(),
@@ -159,5 +248,14 @@ impl Gpu {
             | wgpu::CurrentSurfaceTexture::Occluded
             | wgpu::CurrentSurfaceTexture::Validation => None,
         }
+    }
+}
+
+#[cfg(unix)]
+mod x11 {
+    use std::ffi::c_void;
+    #[link(name = "X11")]
+    unsafe extern "C" {
+        pub fn XDefaultScreen(display: *mut c_void) -> i32;
     }
 }

@@ -2,7 +2,7 @@
 edition = "2024"
 rust-version = "1.95"
 name = "better-rsui"
-version = "0.2.0-nt"
+version = "0.3.0-nt"
 authors = ["Beijing Academy ZiYi Zhang"]
 build = false
 exclude = [
@@ -47,16 +47,11 @@ rustdoc-args = [
 
 [features]
 engine = ["dep:wgpu"]
-default = [
-    "native",
-    "engine",
-    "hot-reload",
-    "images",
-    "system",
-    "svg",
-    "video",
-    "glass",
-]
+# 0.3.0: default is the self-written engine only -- no egui/eframe/winit,
+# no rfd/notify-rust/resvg. The 0.2 legacy declarative runtime stays available
+# behind `--features native` (which pulls eframe) and `system`/`svg`/`images`/
+# `video`/`glass`/`tray` remain opt-in.
+default = ["engine"]
 glass = [
     "native",
     "dep:window-vibrancy",
@@ -92,30 +87,47 @@ required-features = ["native"]
 [[example]]
 name = "benchmark"
 path = "examples/benchmark.rs"
+required-features = ["native"]
 
 [[example]]
 name = "compare_egui"
 path = "examples/compare_egui.rs"
+required-features = ["native"]
 
 [[example]]
 name = "custom_wgpu"
 path = "examples/custom_wgpu.rs"
+required-features = ["native"]
 
 [[example]]
 name = "dashboard"
 path = "examples/dashboard.rs"
+required-features = ["native"]
 
 [[example]]
 name = "minimal"
 path = "examples/minimal.rs"
+required-features = ["native"]
 
 [[example]]
 name = "plugins"
 path = "examples/plugins.rs"
+required-features = ["native"]
 
 [[example]]
 name = "table"
 path = "examples/table.rs"
+required-features = ["native"]
+
+[[example]]
+name = "aot_export"
+path = "examples/aot_export.rs"
+required-features = ["engine"]
+
+[[example]]
+name = "qa_snapshot"
+path = "examples/qa_snapshot.rs"
+required-features = ["engine"]
 
 [[example]]
 name = "showcase-engine"

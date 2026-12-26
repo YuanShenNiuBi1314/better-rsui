@@ -83,8 +83,8 @@ pub use window_fx::Backdrop;
 pub use xml::{Document, Node, NodeKind, PseudoState, Selector, StyleRule};
 pub mod codegen;
 
-/// Self-written native core (Win32 window + wgpu painter + GDI text).
-#[cfg(all(windows, feature = "engine"))]
+/// Self-written native core (Win32/X11 window + wgpu painter + GDI/FreeType text).
+#[cfg(feature = "engine")]
 pub mod engine;
 pub mod dynamic;
 

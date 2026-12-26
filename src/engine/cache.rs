@@ -225,6 +225,11 @@ impl PageCache {
         self.entries.clear();
     }
 
+    /// Drops the cached snapshot of one page (hot reload / page removal).
+    pub fn invalidate(&mut self, key: &str) {
+        self.entries.remove(key);
+    }
+
     /// Looks up `key` for the given viewport and fingerprint. Records a hit or
     /// miss internally; on a hit the entry is marked recently used.
     pub fn check(&mut self, key: &str, width: f32, height: f32, fingerprint: u64) -> CacheVerdict {
@@ -468,4 +473,14 @@ mod tests {
         assert_eq!(commands, cloned);
         assert_eq!(commands.len(), 4);
     }
+    #[test]
+    fn invalidate_drops_only_the_named_page() {
+        let mut cache = PageCache::new();
+        cache.store("home".into(), 100.0, 100.0, 7, dummy_commands(1), 1);
+        cache.store("theme".into(), 100.0, 100.0, 7, dummy_commands(1), 1);
+        cache.invalidate("home");
+        assert!(cache.peek("home").is_none());
+        assert!(cache.peek("theme").is_some());
+    }
+
 }

@@ -5,7 +5,6 @@
 
 use crate::Document;
 use crate::engine::anim;
-use crate::engine::bg;
 use crate::engine::cache::{self, CacheVerdict, PageCache};
 use crate::engine::dynamic::DynamicPages;
 use crate::engine::bg_host::BackgroundHost;
@@ -290,6 +289,10 @@ impl EngineApp {
 
     /// Registers a pre-parsed document under `name`.
     pub fn add_document(&mut self, name: &str, document: Document) {
+        // A hot reload / replacement changes the widget tree, so any cached
+        // display list for this page is stale even if the state fingerprint
+        // is unchanged.
+        self.cache.invalidate(name);
         if !self.pages.contains_key(name) {
             self.order.push(name.to_owned());
         }
@@ -426,6 +429,7 @@ impl EngineApp {
     pub fn remove_page(&mut self, name: &str) -> bool {
         let existed = self.dynamic.remove(name);
         self.pages.remove(name);
+        self.cache.invalidate(name);
         self.order.retain(|entry| entry != name);
         if self.current == name {
             self.current = self.order.first().cloned().unwrap_or_default();
@@ -602,8 +606,12 @@ impl EngineApp {
             self.sys.drain(&mut self.state);
             self.sys.collect_drops(&mut self.state);
 
-            // Drain finished background compiles for dynamic pages.
-            self.dynamic.poll(&mut self.state, &mut self.pages);
+            // Drain finished background compiles for dynamic pages. A newly
+            // installed compiled snapshot changes the widget tree, so the
+            // page's cached display list must be rebuilt.
+            if self.dynamic.poll(&mut self.state, &mut self.pages) {
+                self.cache.clear();
+            }
 
             let view = frame
                 .texture
@@ -638,8 +646,6 @@ impl EngineApp {
             }
 
             let dark = self.state.dark;
-            let dark = self.state.dark;
-            let variant = self.state.bg_variant;
 
             // Sync the compositor backdrop and glass mode declared from XML
             // actions (`backdrop:acrylic`, `glass:on`) into DWM.
@@ -664,6 +670,8 @@ impl EngineApp {
             }
             self.backdrop = backdrop;
 
+            // Rebuild the Tab order from the widgets rendered this frame.
+            self.state.focusables.clear();
             let mut clear = self.bg_host.clear_color(dark);
             if backdrop != Backdrop::None {
                 // Keep the swap chain transparent so the compositor's blur
@@ -757,14 +765,25 @@ impl EngineApp {
                 if let Some(to) = self.pages.get(&self.current) {
                     let transform = transition.preset.transform(progress, width, height);
                     self.painter.alpha = transform.alpha;
+                    // Feed scale / rotation / skew / translation into the
+                    // painter affine so twist and zoom transitions really move
+                    // the glyph and rounded-rect geometry, not just alpha.
+                    self.painter.set_transform(
+                        transform.scale,
+                        transform.rotation,
+                        transform.skew,
+                        transform.dx,
+                        transform.dy,
+                    );
                     layout::render(
                         &mut self.painter,
                         &mut self.state,
                         &to.root,
-                        margin_x + transform.dx,
-                        margin_y + transform.dy,
+                        margin_x,
+                        margin_y,
                         content_width,
                     );
+                    self.painter.clear_transform();
                 }
                 self.painter.alpha = 1.0;
             } else if let Some(document) = self.pages.get(&self.current) {

@@ -83,6 +83,9 @@ pub struct UiState {
     pub transitions: u32,
     /// Bind key of the currently focused text field (`None` = body focus).
     pub focus: Option<String>,
+    /// Bind keys of editable fields in layout order, rebuilt every frame so
+    /// Tab / Shift+Tab can cycle focus deterministically.
+    pub focusables: Vec<String>,
     /// Per-field editor state (caret / selection), keyed by `bind`.
     pub edits: HashMap<String, input::Editor>,
     /// Opened combo box (id / bind / rect / choices). `None` when closed.
@@ -136,6 +139,7 @@ impl Default for UiState {
             clicks: 0,
             transitions: 0,
             focus: None,
+            focusables: Vec::new(),
             edits: HashMap::new(),
             open_combo: None,
             open_menu: None,
@@ -506,6 +510,62 @@ pub fn fire(state: &mut UiState, action: &str) {
             let parsed = Backdrop::parse(rest);
             state.vars.insert("backdrop".into(), parsed.name().into());
             toast(state, format!("背景材质 → {}", parsed.name()));
+        }
+        "heavy" => {
+            let (verb, arg) = rest.split_once(':').unwrap_or((rest, ""));
+            match verb {
+                "load" => {
+                    let query = state
+                        .vars
+                        .get("query")
+                        .map(|value| value.trim().to_lowercase())
+                        .unwrap_or_default();
+                    let titles = [
+                        "布局引擎 / 行式缓存",
+                        "矢量图标 / 动态加载",
+                        "数据表格 / 虚拟滚动",
+                        "输入控件 / 中文预编辑",
+                        "暗色主题 / 自动对比度",
+                        "转场动画 / 旋转缩放",
+                        "脚本动作 / 条件绑定",
+                        "插件席位 / 通知中心",
+                        "GPU 上传 / 环形缓冲",
+                        "字体图集 / 自动淘汰",
+                    ];
+                    let states = ["运行中", "已完成", "排队中", "暂停"];
+                    let tones = ["#4ade80", "#60a5fa", "#fbbf24", "#f472b6"];
+                    let mut rows = String::new();
+                    let mut count = 0usize;
+                    for index in 1..=300usize {
+                        let title = format!("{} #{index:03}", titles[index % titles.len()]);
+                        if !query.is_empty()
+                            && !title.to_lowercase().contains(&query)
+                            && !format!("h-{index:03}").contains(&query)
+                        {
+                            continue;
+                        }
+                        let state_name = states[index % states.len()];
+                        let tone = tones[index % tones.len()];
+                        if count > 0 {
+                            rows.push('\n');
+                        }
+                        rows.push_str(&format!(
+                            "H-{index:03}|{title}|{state_name}|{tone}|{:.1} ms",
+                            (index as f32 * 1.7) % 24.0 + 0.4
+                        ));
+                        count += 1;
+                    }
+                    state.vars.insert("items".to_owned(), rows);
+                    state.vars.insert("rows".to_owned(), count.to_string());
+                    state.vars.insert("rows_total".to_owned(), "300".to_owned());
+                    toast(state, format!("已生成 {count} 行"));
+                }
+                "pick" => {
+                    state.vars.insert("picked".to_owned(), arg.to_owned());
+                    toast(state, format!("已选中 {arg}"));
+                }
+                _ => {}
+            }
         }
         "glass" => {
             let on = !matches!(rest, "off" | "false" | "0" | "none");
@@ -1722,6 +1782,9 @@ fn input(
     let scale = state.scale;
     let multiline = node.kind == NodeKind::TextArea;
     let bind = attr(node, "bind").unwrap_or("query").to_owned();
+    if !state.focusables.contains(&bind) {
+        state.focusables.push(bind.clone());
+    }
     let px = (14.0 * scale).round().clamp(6.0, 160.0) as u32;
     let line_height = (px as f32 * 1.5).ceil();
     let height = forced_h.unwrap_or_else(|| {

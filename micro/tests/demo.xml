@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- micro demo page: box, row, text, variables, buttons, list -->
+<Page background="#101820">
+  <Box background="#1c2b3a" padding="8" spacing="4">
+    <Text color="#ffffff" scale="2">better-rsui micro</Text>
+    <Text color="#7fd4ff">count = {{count}}</Text>
+    <Row spacing="6">
+      <Button action="inc" background="#2e7d32" padding="6">+1</Button>
+      <Button action="dec" background="#c62828" padding="6">-1</Button>
+    </Row>
+  </Box>
+  <List background="#141e28" padding="4" spacing="2">
+    <Item action="pick" padding="4">Item A</Item>
+    <Item action="pick2" padding="4" background="#203040">Item B 中文</Item>
+  </List>
+</Page>

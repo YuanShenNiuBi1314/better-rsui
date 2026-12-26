@@ -24,8 +24,14 @@ use better_rsui::engine::perf;
 #[global_allocator]
 static ALLOC: perf::CountingAllocator = perf::CountingAllocator;
 
-const PAGES: [(&str, &str); 6] = [
-    ("home", include_str!("../showcase/pages/home.xml")),
+#[path = "generated/home_aot.rs"]
+mod home_aot;
+
+/// XML-parsed pages registered at startup. The home page is registered from
+/// `generated/home_aot.rs` (produced by `cargo run --example aot_export`)
+/// through `EngineApp::page_compiled`, so it is served with zero runtime XML
+/// parsing and only five pages contribute to `startup_parse_pages`.
+const PAGES: [(&str, &str); 5] = [
     ("theme", include_str!("../showcase/pages/theme.xml")),
     ("motion", include_str!("../showcase/pages/motion.xml")),
     ("heavy", include_str!("../showcase/pages/heavy.xml")),
@@ -52,6 +58,8 @@ fn main() {
             eprintln!("engine: page `{name}` skipped: {error}");
         }
     }
+    // AOT-compiled home page: reconstructed from codegen output, no XML parse.
+    app.page_compiled("home", home_aot::document());
     let mut custom = false;
     if let Ok(path) = std::env::var("RSUI_CORE_DEMO_XML") {
         match app.page_file("custom", &path) {
@@ -67,6 +75,11 @@ fn main() {
     } else if !custom {
         app.show("home");
     }
+    // Initial values for the showcase bindings that are displayed before any
+    // action fires (heavy rows counter, selection chip, filter box).
+    app.state.vars.entry("rows".to_owned()).or_insert_with(|| "0".to_owned());
+    app.state.vars.entry("picked".to_owned()).or_insert_with(|| "—".to_owned());
+    app.state.vars.entry("query".to_owned()).or_insert_with(String::new);
     if std::env::var("RSUI_CORE_LIGHT").is_ok() {
         app.state.dark = false;
     }

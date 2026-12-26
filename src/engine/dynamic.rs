@@ -102,7 +102,8 @@ impl DynamicPages {
     /// On a successful compile the compiled snapshot replaces the document in
     /// `pages`. On failure the interpreted document is kept and a toast is raised
     /// on `state`. Pending jobs are left alone until the next poll.
-    pub fn poll(&mut self, state: &mut UiState, pages: &mut HashMap<String, Document>) {
+    pub fn poll(&mut self, state: &mut UiState, pages: &mut HashMap<String, Document>) -> bool {
+        let mut changed = false;
         let names: Vec<String> = self.entries.keys().cloned().collect();
         for name in names {
             let Some(entry) = self.entries.get_mut(&name) else {
@@ -114,11 +115,14 @@ impl DynamicPages {
             match receiver.try_recv() {
                 Ok(outcome) => {
                     entry.receiver = None;
+                    let installed = matches!(outcome, Outcome::Ready(_));
                     self.apply_outcome(&name, outcome, state, pages);
+                    changed |= installed;
                 }
                 Err(_) => {}
             }
         }
+        changed
     }
 
     /// How the named page is currently served, if registered.
@@ -187,33 +191,24 @@ impl DynamicPages {
         };
         match outcome {
             Outcome::Ready(path) => {
-                #[cfg(windows)]
-                {
-                    // SAFETY: the library was produced by our own compiler from
-                    // the same XML; its snapshot static array outlives the read.
-                    match unsafe { crate::dynamic::load_library(&path) } {
-                        Ok(document) => {
-                            if let Some(page) = pages.get_mut(name) {
-                                *page = document;
-                            }
-                            entry.origin = PageOrigin::Compiled;
-                            entry.status = CompileStatus::Ready;
-                            entry.compiled = Some(path);
-                            return;
+                // SAFETY: the library was produced by our own compiler from
+                // the same XML; `load_library` copies the snapshot and unloads
+                // the module before returning.
+                match unsafe { crate::dynamic::load_library(&path) } {
+                    Ok(document) => {
+                        if let Some(page) = pages.get_mut(name) {
+                            *page = document;
                         }
-                        Err(error) => {
-                            let message = error.to_string();
-                            entry.status = CompileStatus::Failed(message.clone());
-                            toast(state, format!("页面 `{name}` 编译产物加载失败，保留解释版本：{message}"));
-                        }
+                        entry.origin = PageOrigin::Compiled;
+                        entry.status = CompileStatus::Ready;
+                        entry.compiled = Some(path);
+                        return;
                     }
-                }
-                #[cfg(not(windows))]
-                {
-                    entry.status = CompileStatus::Failed(
-                        "compiled snapshot loading is only supported on Windows".to_owned(),
-                    );
-                    toast(state, format!("页面 `{name}` 当前平台不支持编译产物加载，保留解释版本"));
+                    Err(error) => {
+                        let message = error.to_string();
+                        entry.status = CompileStatus::Failed(message.clone());
+                        toast(state, format!("页面 `{name}` 编译产物加载失败，保留解释版本：{message}"));
+                    }
                 }
             }
             Outcome::Failed(message) => {

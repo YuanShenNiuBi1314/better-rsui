@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 use std::hash::{BuildHasherDefault, Hasher};
 
-pub const ATLAS_SIZE: u32 = 1024;
+pub const ATLAS_SIZE: u32 = 2048;
 /// Margin (in texels) kept around every glyph cell so the GPU outline pass can
 /// sample a couple of texels outside the cell without touching a neighbour.
 const PAD: u32 = 3;

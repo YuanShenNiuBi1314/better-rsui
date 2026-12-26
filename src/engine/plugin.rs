@@ -212,6 +212,13 @@ pub trait Plugin {
     /// Desired overlay size in px.
     fn size(&self) -> Size;
 
+    /// Size actually occupied in the current frame. Plugins whose content can
+    /// be empty (for example the notification centre) return a zero size so
+    /// their seat does not swallow clicks meant for the page underneath.
+    fn active_size(&self, _state: &UiState) -> Size {
+        self.size()
+    }
+
     /// Draw one frame. `cx.clicked` is set when the pointer went down inside
     /// this seat this frame.
     fn draw(&mut self, cx: &mut PluginCtx<'_>);
@@ -379,7 +386,8 @@ impl Plugins {
         }
         let (x, y) = state.mouse;
         for entry in self.entries.iter_mut().rev() {
-            if entry.rect.contains(x, y) {
+            let interactive = entry.rect.w > 0.0 && entry.rect.h > 0.0;
+            if interactive && entry.rect.contains(x, y) {
                 entry.hit = true;
                 state.pressed = false;
                 break;
@@ -395,7 +403,7 @@ impl Plugins {
         width: f32,
         height: f32,
     ) {
-        self.resolve(width, height);
+        self.resolve(width, height, state);
         for entry in &mut self.entries {
             let clicked = entry.hit;
             let seat = entry.rect;
@@ -421,7 +429,7 @@ impl Plugins {
         self.entries
             .iter()
             .rev()
-            .find(|entry| entry.rect.contains(x, y))
+            .find(|entry| entry.rect.w > 0.0 && entry.rect.h > 0.0 && entry.rect.contains(x, y))
             .map(|entry| entry.name.as_str())
     }
 
@@ -444,7 +452,7 @@ impl Plugins {
     }
 
     /// Resolves non-overlapping rectangles for every installed entry.
-    pub fn resolve(&mut self, width: f32, height: f32) {
+    pub fn resolve(&mut self, width: f32, height: f32, state: &UiState) {
         let margin = self.margin.max(0.0);
         let gap = self.gap.max(0.0);
         let width = width.max(1.0);
@@ -475,7 +483,11 @@ impl Plugins {
             };
             for &index in members {
                 let entry = &self.entries[index];
-                let size = entry.plugin.size();
+                let size = entry.plugin.active_size(state);
+                if size.w <= 0.0 || size.h <= 0.0 {
+                    self.entries[index].rect = Rect::default();
+                    continue;
+                }
                 let w = size.w.min(width - margin * 2.0).max(1.0);
                 let h = size.h.min(height - margin * 2.0).max(1.0);
 
@@ -1106,6 +1118,21 @@ impl Plugin for NotificationCenter {
         Size::new(300.0, 170.0)
     }
 
+    fn active_size(&self, state: &UiState) -> Size {
+        let card_h = 38.0;
+        let gap = 8.0;
+        let live = self.notes.iter().filter(|note| note.until > state.time).count();
+        let pending = usize::from(
+            state.toast.is_some() && self.last_toast.as_deref() != state.toast.as_deref(),
+        );
+        let total = (live + pending).min(4);
+        if total == 0 {
+            Size::new(0.0, 0.0)
+        } else {
+            Size::new(300.0, total as f32 * (card_h + gap) - gap)
+        }
+    }
+
     fn draw(&mut self, cx: &mut PluginCtx<'_>) {
         let pal = pal(cx.state);
         let seat = cx.rect_seat();
@@ -1233,7 +1260,7 @@ mod tests {
             size: Size::new(200.0, 60.0),
             slot: 1,
         }));
-        registry.resolve(800.0, 600.0);
+        registry.resolve(800.0, 600.0, &UiState::default());
         let ball = registry.rect_of("ball").unwrap();
         let panel = registry.rect_of("panel").unwrap();
         assert!(!ball.intersects(panel));
@@ -1256,7 +1283,7 @@ mod tests {
             size: Size::new(40.0, 40.0),
             slot: 0,
         }));
-        registry.resolve(800.0, 600.0);
+        registry.resolve(800.0, 600.0, &UiState::default());
         let tl = registry.rect_of("tl").unwrap();
         let br = registry.rect_of("br").unwrap();
         assert!((tl.x - 16.0).abs() < 0.5 && (tl.y - 16.0).abs() < 0.5);
@@ -1278,7 +1305,7 @@ mod tests {
             size: Size::new(100.0, 100.0),
             slot: 1,
         }));
-        registry.resolve(800.0, 600.0);
+        registry.resolve(800.0, 600.0, &UiState::default());
         let a = registry.rect_of("a").unwrap();
         let b = registry.rect_of("b").unwrap();
         // Later entry is pushed below the first one; seats do not overlap.
@@ -1344,7 +1371,7 @@ mod tests {
             size: Size::new(100.0, 100.0),
             slot: 1,
         }));
-        registry.resolve(800.0, 600.0);
+        registry.resolve(800.0, 600.0, &UiState::default());
         let b = registry.rect_of("b").unwrap();
         let mut state = UiState::default();
         state.pressed = true;
@@ -1367,4 +1394,24 @@ mod tests {
         assert!(!registry.is_registered("hud"));
         assert!(state.plugin_cmds.is_empty());
     }
+    #[test]
+    fn empty_notification_seat_does_not_swallow_clicks() {
+        let mut registry = Plugins::builtin();
+        let mut state = UiState::default();
+        registry.resolve(800.0, 600.0, &state);
+        // The top-centre seat is empty, so the page underneath stays clickable.
+        assert!(registry.hit_test(400.0, 40.0).is_none());
+        state.time = 1.0;
+        state.toast = Some("hello".to_owned());
+        registry.resolve(800.0, 600.0, &state);
+        assert_eq!(registry.hit_test(400.0, 40.0), Some("toast"));
+        // With a toast the seat hits, consumes the press and is only one card tall.
+        state.mouse = (400.0, 40.0);
+        state.pressed = true;
+        registry.pre_pass(&mut state);
+        assert!(!state.pressed);
+        let rect = registry.rect_of("toast").expect("toast seat");
+        assert_eq!(rect.h, 38.0);
+    }
+
 }

@@ -130,6 +130,83 @@ impl Snapshot {
     }
 }
 
+impl Snapshot {
+    /// Encodes the frame as an RGBA8 PNG (uncompressed DEFLATE blocks).
+    ///
+    /// The engine build has no PNG dependency, so this writer emits a valid
+    /// PNG using stored (uncompressed) zlib blocks: files are larger than a
+    /// compressed PNG but open in every viewer and need only ~60 lines of code.
+    #[must_use]
+    pub fn encode_png(&self) -> Vec<u8> {
+        fn crc32(bytes: &[u8]) -> u32 {
+            let mut crc = 0xFFFF_FFFFu32;
+            for &byte in bytes {
+                crc ^= u32::from(byte);
+                for _ in 0..8 {
+                    let mask = (crc & 1).wrapping_neg();
+                    crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+                }
+            }
+            !crc
+        }
+        fn adler32(bytes: &[u8]) -> u32 {
+            let (mut a, mut b) = (1u32, 0u32);
+            for &byte in bytes {
+                a = (a + u32::from(byte)) % 65521;
+                b = (b + a) % 65521;
+            }
+            (b << 16) | a
+        }
+        fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+            out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            let start = out.len();
+            out.extend_from_slice(kind);
+            out.extend_from_slice(data);
+            let crc = crc32(&out[start..]);
+            out.extend_from_slice(&crc.to_be_bytes());
+        }
+        let mut out = Vec::with_capacity(64 + self.pixels.len());
+        out.extend_from_slice(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        let mut ihdr = Vec::with_capacity(13);
+        ihdr.extend_from_slice(&self.width.to_be_bytes());
+        ihdr.extend_from_slice(&self.height.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        chunk(&mut out, b"IHDR", &ihdr);
+        // Raw scanlines: filter byte 0 followed by RGBA pixels.
+        let row = self.width as usize * 4;
+        let mut raw = Vec::with_capacity((row + 1) * self.height as usize);
+        for y in 0..self.height as usize {
+            raw.push(0);
+            raw.extend_from_slice(&self.pixels[y * row..(y + 1) * row]);
+        }
+        // zlib stream with stored DEFLATE blocks (max 65535 bytes each).
+        let mut z = Vec::with_capacity(raw.len() + raw.len() / 65535 * 5 + 16);
+        z.extend_from_slice(&[0x78, 0x01]);
+        let mut offset = 0usize;
+        while offset < raw.len() {
+            let len = (raw.len() - offset).min(65_535);
+            let final_block = offset + len == raw.len();
+            z.push(u8::from(final_block));
+            z.extend_from_slice(&(len as u16).to_le_bytes());
+            z.extend_from_slice(&(!(len as u16)).to_le_bytes());
+            z.extend_from_slice(&raw[offset..offset + len]);
+            offset += len;
+        }
+        z.extend_from_slice(&adler32(&raw).to_be_bytes());
+        chunk(&mut out, b"IDAT", &z);
+        chunk(&mut out, b"IEND", &[]);
+        out
+    }
+
+    /// Writes the snapshot to `path` as a PNG image.
+    ///
+    /// # Errors
+    /// Returns an I/O error when the file cannot be written.
+    pub fn save_png(&self, path: &Path) -> io::Result<()> {
+        fs::write(path, self.encode_png())
+    }
+}
+
 /// Directory used for baseline snapshots (overridable with `RSUI_SNAP_DIR`).
 #[must_use]
 pub fn baseline_dir() -> PathBuf {
@@ -139,6 +216,24 @@ pub fn baseline_dir() -> PathBuf {
     PathBuf::from("tests/snapshots/baselines")
 }
 
+/// Path of the baseline file for `name` on the current platform.
+///
+/// Windows (GDI) and Unix (FreeType) rasterise glyphs differently, so each
+/// platform keeps its own baseline file; Windows keeps the historical
+/// extension-less name so existing committed baselines stay valid.
+#[must_use]
+pub fn baseline_path(name: &str) -> PathBuf {
+    let dir = baseline_dir();
+    #[cfg(windows)]
+    {
+        dir.join(format!("{name}.rsui-snap"))
+    }
+    #[cfg(not(windows))]
+    {
+        dir.join(format!("{name}-{}.rsui-snap", std::env::consts::OS))
+    }
+}
+
 /// Saves the baseline when missing or `RSUI_SNAP_UPDATE=1`; otherwise compares
 /// the current snapshot against it.
 ///
@@ -146,9 +241,10 @@ pub fn baseline_dir() -> PathBuf {
 /// Returns a human-readable mismatch when the snapshot drifts outside
 /// [`CHANNEL_TOLERANCE`] / [`MAX_DIFF_RATIO`] / [`MAX_CHANNEL_DIFF`].
 pub fn check_baseline(name: &str, snap: &Snapshot) -> Result<(), String> {
-    let dir = baseline_dir();
-    fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    let path = dir.join(format!("{name}.rsui-snap"));
+    let path = baseline_path(name);
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    }
     let update = std::env::var("RSUI_SNAP_UPDATE").is_ok();
     if update || !path.exists() {
         snap.save(&path).map_err(|error| error.to_string())?;
@@ -168,4 +264,27 @@ pub fn check_baseline(name: &str, snap: &Snapshot) -> Result<(), String> {
             diff.mean_channel_diff
         ))
     }
+
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn png_encoding_writes_valid_signature_and_ihdr() {
+        let snap = Snapshot {
+            width: 2,
+            height: 1,
+            pixels: vec![255, 0, 0, 255, 0, 255, 0, 128],
+        };
+        let png = snap.encode_png();
+        assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        assert_eq!(&png[12..16], b"IHDR");
+        assert_eq!(&png[16..20], &2u32.to_be_bytes());
+        assert_eq!(&png[20..24], &1u32.to_be_bytes());
+        assert!(png.windows(4).any(|window| window == b"IDAT"));
+        assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
+    }
+
 }

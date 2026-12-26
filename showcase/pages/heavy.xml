@@ -1,4 +1,4 @@
-<Page id="heavy" title="重页面 · 缓存" transition="slide" duration="0.26s">
+<Page id="heavy" title="重页面 · 缓存" transition="slide" duration="0.26s" cache="true" cache_mb="64">
   <Column spacing="12">
     <Card background="#ffffff12" border="true" padding="16">
       <Column spacing="8">
@@ -19,7 +19,7 @@
     <Card background="#ffffff0a" border="true" padding="8">
       <Scroll id="heavy-scroll" height="430">
         <Column spacing="2">
-          <For bind="items" empty="还没有数据 —— 点上面的「生成 300 行」">
+          <For bind="items" fields="id,title,state,tone,value" empty="还没有数据 —— 点上面的「生成 300 行」">
             <Row id="heavy-row" height="32" on_click="heavy:pick:{{item.id}}" context="heavy:pick:{{item.id}}" context_label="选中">
               <Text width="110" class="tag">{{item.id}}</Text>
               <Text width="360" font_size="12">{{item.title}}</Text>

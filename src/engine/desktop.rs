@@ -55,6 +55,23 @@ pub fn wallpaper_path() -> Option<String> {
     String::from_utf16_lossy(&buffer[..end]).into()
 }
 
+/// Current desktop wallpaper file path. No portable API on this platform.
+#[cfg(not(windows))]
+#[must_use]
+pub fn wallpaper_path() -> Option<String> {
+    None
+}
+
+/// Captures the primary screen into a blurred RGBA buffer. On non-Windows
+/// platforms there is no portable root-window capture, so this returns
+/// `None`; the engine then skips the captured-wallpaper backdrop layer and
+/// keeps painting its own background.
+#[cfg(not(windows))]
+#[must_use]
+pub fn capture_blurred(_target_w: u32, _target_h: u32, _radius: f32) -> Option<CapturedBackdrop> {
+    None
+}
+
 /// Captures the primary screen into a blurred, downsampled RGBA buffer.
 ///
 /// `target_w` / `target_h` are the capture resolution (the engine uploads

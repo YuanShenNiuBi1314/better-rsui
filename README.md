@@ -3,7 +3,7 @@
 **用 XML / XAML 写 Rust 桌面程序 —— 像写网页一样简单，跑起来是原生。**
 **Native Rust desktop GUI in declarative XML / XAML — web-like authoring, native speed.**
 
-`0.2.0-nt` · 作者 / Author: **Beijing Academy ZiYi Zhang** · License: MIT OR Apache-2.0
+`0.3.0`（nt / unix / micro） · 默认构建仅自研引擎（无 egui） · 作者 / Author: **Beijing Academy ZiYi Zhang** · License: MIT OR Apache-2.0
 
 [中文](#中文) · [English](#english) · [XML 参考](docs/XML.md) · [XAML 参考](docs/XAML.md) · [架构](docs/ARCHITECTURE.md) · [引擎 API](docs/ENGINE_API.md) · [竞品对照](docs/competitive.md) · [与 egui 对比](docs/EGUI-VS-BETTER-RSUI.md) · [基准](docs/BENCHMARKS.md)
 
