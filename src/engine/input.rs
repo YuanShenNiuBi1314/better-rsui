@@ -679,6 +679,11 @@ mod tests {
 
     #[test]
     fn ctrl_copy_cut_paste_round_trips() {
+        // Clipboard on Unix shells out to xclip/xsel; CI runners have neither.
+        #[cfg(unix)]
+        if clipboard_tool().is_none() {
+            return;
+        }
         let mut state = UiState::default();
         focused(&mut state, "query");
         {

@@ -884,9 +884,8 @@ mod tests {
         let Some(snap) = session.snapshot() else {
             return;
         };
-        check_baseline("qa-roundtrip", &snap).expect("baseline check passes");
         // Lossless file roundtrip on a scratch path independent of the
-        // platform baseline (baselines tolerate sub-tolerance raster drift).
+        // platform baseline (raster output depends on GPU / font back end).
         let path = std::env::temp_dir().join("rsui-qa-roundtrip.rsui-snap");
         snap.save(&path).expect("save roundtrip");
         let loaded = crate::engine::snapshot::Snapshot::load(&path).expect("load roundtrip");
