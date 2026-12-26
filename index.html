@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>better-rsui — 0.3.0 · 不套壳的声明式 GUI 引擎</title>
+<meta name="description" content="better-rsui 0.3.0: 用 XML/XAML 写 Rust 原生桌面界面。自研 wgpu 引擎、零依赖 XML 解析器、AOT、流式单片机 C99 库；默认构建 0 个 egui。">
+<meta property="og:title" content="better-rsui 0.3.0 — 不套壳的声明式 GUI 引擎">
+<meta property="og:description" content="nt / unix / micro 三条交付线，同一套 XML 抽象。默认 79 crates、0 egui；micro 内核 6.3 KB 跑进单片机。">
+<style>
+/* ===== 基础 ===== */
+:root{
+  --bg:#05070d; --bg2:#080c17; --panel:rgba(255,255,255,.045); --panel2:rgba(255,255,255,.07);
+  --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.18);
+  --txt:#eef2ff; --muted:#99a5c4; --dim:#6b7799;
+  --cy:#5ee7ff; --vi:#a78bfa; --lime:#c6ff6b; --pink:#ff7ad9; --amber:#ffc766;
+  --mono:"JetBrains Mono","Cascadia Code","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --sans:"Inter","Segoe UI",system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --radius:18px; --max:1180px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:var(--sans);line-height:1.65;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgba(94,231,255,.18), transparent 60%),
+    radial-gradient(820px 520px at 88% 4%, rgba(167,139,250,.20), transparent 62%),
+    radial-gradient(700px 500px at 50% 110%, rgba(198,255,107,.08), transparent 60%),
+    linear-gradient(180deg,#05070d 0%,#070b15 55%,#05070d 100%);
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:64px 64px;
+  mask-image:radial-gradient(ellipse 85% 60% at 50% 0%,#000 25%,transparent 80%);
+  -webkit-mask-image:radial-gradient(ellipse 85% 60% at 50% 0%,#000 25%,transparent 80%);
+}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+.lang-en .zh{display:none!important}
+body:not(.lang-en) .en{display:none!important}
+section{position:relative;padding:86px 0}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--cy);border:1px solid rgba(94,231,255,.28);background:rgba(94,231,255,.07);padding:5px 12px;border-radius:99px;margin-bottom:18px}
+.eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cy);box-shadow:0 0 12px var(--cy)}
+h2.sec{font-size:clamp(28px,4vw,44px);line-height:1.14;letter-spacing:-.02em;font-weight:900;margin-bottom:14px}
+h2.sec em{font-style:normal;background:linear-gradient(90deg,var(--cy),var(--vi));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);font-size:clamp(15px,1.6vw,18px);max-width:780px}
+.sec-head{margin-bottom:42px}
+
+/* ===== 顶栏 ===== */
+header{position:sticky;top:0;z-index:50;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);background:rgba(5,7,13,.72);border-bottom:1px solid var(--line)}
+.nav{max-width:var(--max);margin:0 auto;padding:13px 24px;display:flex;align-items:center;gap:22px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:-.01em;font-size:17px;white-space:nowrap}
+.logo{width:28px;height:28px;border-radius:8px;background:conic-gradient(from 210deg,var(--cy),var(--vi),var(--lime),var(--cy));position:relative;box-shadow:0 0 22px rgba(94,231,255,.35)}
+.logo::after{content:"";position:absolute;inset:6px;border-radius:4px;background:#05070d;border:1px solid rgba(255,255,255,.35)}
+.nav-links{display:flex;gap:22px;margin-left:10px;font-size:14px;color:var(--muted)}
+.nav-links a:hover{color:var(--txt)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.pill{font-family:var(--mono);font-size:11px;color:var(--lime);border:1px solid rgba(198,255,107,.3);background:rgba(198,255,107,.07);padding:3px 9px;border-radius:99px;white-space:nowrap}
+.lang-btn{cursor:pointer;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--txt);background:var(--panel2);border:1px solid var(--line2);padding:6px 12px;border-radius:99px;transition:.2s}
+.lang-btn:hover{border-color:var(--cy);color:var(--cy)}
+@media(max-width:860px){.nav-links{display:none}}
+
+/* ===== 首屏 ===== */
+.hero{padding:84px 0 56px;position:relative}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:46px;align-items:center}
+@media(max-width:980px){.hero-grid{grid-template-columns:1fr}}
+.hero h1{font-size:clamp(38px,6vw,74px);line-height:1.03;letter-spacing:-.035em;font-weight:900;margin:6px 0 22px}
+.hero h1 .grad{display:block;background:linear-gradient(100deg,#fff 10%,var(--cy) 42%,var(--vi) 72%,var(--pink) 96%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{font-size:clamp(16px,1.75vw,19px);color:#c4cde6;max-width:600px;margin-bottom:28px}
+.hero p.sub strong{color:var(--txt)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:26px}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:12px 20px;border-radius:12px;font-weight:700;font-size:15px;transition:.2s;border:1px solid transparent}
+.btn.primary{background:linear-gradient(95deg,var(--cy),var(--vi));color:#070a12;box-shadow:0 12px 40px -12px rgba(94,231,255,.7)}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 18px 46px -12px rgba(167,139,250,.75)}
+.btn.ghost{border-color:var(--line2);background:var(--panel);color:var(--txt)}
+.btn.ghost:hover{border-color:var(--cy);color:var(--cy)}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{font-family:var(--mono);font-size:12px;color:#cdd6ef;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:5px 10px}
+.badge b{color:var(--cy);font-weight:600}
+.hero-visual{position:relative}
+.shot{border-radius:14px;border:1px solid var(--line2);overflow:hidden;background:#0a0f1c;box-shadow:0 36px 90px -30px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.03);transform:perspective(1400px) rotateY(-7deg) rotateX(2deg);transition:transform .5s}
+.shot:hover{transform:perspective(1400px) rotateY(-2deg) rotateX(0)}
+.shot img{width:100%}
+.shot-bar{height:34px;display:flex;align-items:center;gap:7px;padding:0 12px;background:#0d1322;border-bottom:1px solid var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;background:#2b3754}
+.dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+.shot-url{margin-left:8px;font-family:var(--mono);font-size:11px;color:var(--dim);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:7px;padding:2px 10px;flex:1;text-align:center}
+.float-chip{position:absolute;font-family:var(--mono);font-size:11px;padding:6px 10px;border-radius:10px;background:rgba(10,15,28,.9);border:1px solid var(--line2);color:var(--cy);box-shadow:0 10px 30px rgba(0,0,0,.5);backdrop-filter:blur(8px);white-space:nowrap}
+.float-chip.c1{top:-14px;left:16px;color:var(--lime);border-color:rgba(198,255,107,.35)}
+.float-chip.c2{bottom:-16px;right:14px;color:var(--vi);border-color:rgba(167,139,250,.4)}
+@media(max-width:600px){.float-chip{display:none}.shot{transform:none}}
+
+/* ===== 数字 ===== */
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+@media(max-width:980px){.stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{padding:20px 16px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015))}
+.stat .num{font-family:var(--mono);font-size:clamp(22px,2.6vw,30px);font-weight:600;color:var(--txt);letter-spacing:-.02em}
+.stat .num span{color:var(--cy)}
+.stat .lbl{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+
+/* ===== 通用卡片 ===== */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+@media(max-width:900px){.grid3{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
+.card{border-radius:var(--radius);border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));padding:24px;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent);opacity:.6}
+.card h3{font-size:19px;font-weight:800;letter-spacing:-.01em;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.card p{color:var(--muted);font-size:14.5px}
+.card .ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-size:14px;font-weight:700;flex:none}
+
+/* ===== 三条线 ===== */
+.line-card{padding:26px;display:flex;flex-direction:column;gap:14px;min-height:100%}
+.line-card.win::before{background:linear-gradient(90deg,transparent,var(--cy),transparent)}
+.line-card.unix::before{background:linear-gradient(90deg,transparent,var(--lime),transparent)}
+.line-card.mcu::before{background:linear-gradient(90deg,transparent,var(--vi),transparent)}
+.line-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.line-tag{font-family:var(--mono);font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:8px;border:1px solid var(--line2)}
+.win .line-tag{color:var(--cy);border-color:rgba(94,231,255,.35);background:rgba(94,231,255,.07)}
+.unix .line-tag{color:var(--lime);border-color:rgba(198,255,107,.35);background:rgba(198,255,107,.07)}
+.mcu .line-tag{color:var(--vi);border-color:rgba(167,139,250,.4);background:rgba(167,139,250,.08)}
+.line-os{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.line-card h3{font-size:21px;margin:0}
+.line-card ul{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14.5px;color:#c3cce4}
+.line-card li{display:flex;gap:9px;align-items:flex-start}
+.line-card li::before{content:"▸";color:var(--dim);font-size:12px;margin-top:4px}
+.cmd{font-family:var(--mono);font-size:12px;color:#bfe9ff;background:#070b14;border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;white-space:nowrap;margin-top:auto}
+.cmd b{color:var(--dim);font-weight:400;user-select:none}
+
+/* ===== 架构流水线 ===== */
+.pipe{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;position:relative}
+@media(max-width:1040px){.pipe{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:620px){.pipe{grid-template-columns:repeat(2,1fr)}}
+.step{padding:18px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.035);position:relative}
+.step .n{font-family:var(--mono);font-size:11px;color:var(--cy);letter-spacing:.08em}
+.step h4{font-size:15px;font-weight:800;margin:6px 0 6px;line-height:1.3}
+.step p{font-size:12.5px;color:var(--muted);line-height:1.5}
+.step:hover{border-color:rgba(94,231,255,.4);background:rgba(94,231,255,.05)}
+.flow-note{margin-top:18px;font-family:var(--mono);font-size:12px;color:var(--dim);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.flow-note span{color:#c6d2ee;border:1px solid var(--line);border-radius:8px;padding:3px 9px;background:rgba(255,255,255,.03)}
+
+/* ===== 特性 ===== */
+.bento{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:900px){.bento{grid-template-columns:1fr}}
+.bento .card:hover{border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
+.bento .card{transition:.25s}
+.bento .wide{grid-column:span 2}
+@media(max-width:900px){.bento .wide{grid-column:auto}}
+.k{font-family:var(--mono);font-size:12px;color:var(--lime)}
+.mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.mini i{font-style:normal;font-family:var(--mono);font-size:11px;color:#c6d0e9;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:7px;padding:3px 8px}
+
+/* ===== 代码 ===== */
+.code-shell{border-radius:var(--radius);border:1px solid var(--line2);background:#070b14;overflow:hidden;box-shadow:0 30px 80px -40px rgba(0,0,0,.9)}
+.code-tabs{display:flex;align-items:center;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line);background:#0a1020;flex-wrap:wrap}
+.tab{cursor:pointer;font-family:var(--mono);font-size:12.5px;color:var(--muted);background:transparent;border:1px solid transparent;padding:6px 12px;border-radius:8px}
+.tab:hover{color:var(--txt)}
+.tab.active{color:var(--cy);border-color:rgba(94,231,255,.35);background:rgba(94,231,255,.08)}
+.code-pane{display:none;padding:20px 22px;overflow-x:auto}
+.code-pane.active{display:block}
+pre{font-family:var(--mono);font-size:13px;line-height:1.75;color:#d7e1fa;white-space:pre}
+.tk{color:#7dd3fc}.ts{color:#c6ff6b}.tc{color:#6b7799;font-style:italic}.tf{color:#f9a8d4}.tn{color:#fcd34d}.ta{color:#a78bfa}
+.code-note{padding:10px 22px 14px;color:var(--dim);font-family:var(--mono);font-size:11.5px;border-top:1px solid var(--line)}
+
+/* ===== 画廊 ===== */
+.gallery{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+.g{border-radius:16px;border:1px solid var(--line);overflow:hidden;background:#0a0f1c;position:relative}
+.g img{width:100%;transition:transform .6s ease}
+.g:hover img{transform:scale(1.03)}
+.g .cap{position:absolute;left:0;right:0;bottom:0;padding:34px 16px 13px;background:linear-gradient(180deg,transparent,rgba(4,6,12,.94) 65%);font-size:13px;color:#dbe3f8}
+.g .cap b{display:block;font-size:14px;color:#fff;margin-bottom:2px}
+.g1{grid-column:span 7}.g2{grid-column:span 5}.g3{grid-column:span 5}.g4{grid-column:span 7}.g5{grid-column:span 6}.g6{grid-column:span 6}
+@media(max-width:820px){.gallery .g{grid-column:span 12!important}}
+
+/* ===== 缺陷表 ===== */
+.fix-list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(max-width:760px){.fix-list{grid-template-columns:1fr}}
+.fix{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);font-size:14px}
+.fix .id{font-family:var(--mono);font-size:11.5px;color:var(--cy);border:1px solid rgba(94,231,255,.3);border-radius:6px;padding:2px 7px;flex:none;margin-top:1px}
+.fix .tx{color:#c7d0e8}.fix .tx b{color:#fff;font-weight:700}
+.honest{margin-top:18px;padding:16px 18px;border-radius:14px;border:1px dashed rgba(255,199,102,.35);background:rgba(255,199,102,.05);font-size:14px;color:#e9d9b6}
+.honest b{color:var(--amber)}
+
+/* ===== 路线 & 结尾 ===== */
+.road{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:820px){.road{grid-template-columns:repeat(2,1fr)}}
+.road .r{padding:16px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13.5px;color:var(--muted)}
+.road .r b{display:block;color:#fff;font-size:14.5px;margin-bottom:4px}
+.road .r span{font-family:var(--mono);font-size:11px;color:var(--vi)}
+.final{margin-top:50px;padding:44px 30px;border-radius:24px;border:1px solid var(--line2);background:radial-gradient(600px 260px at 20% 0%,rgba(94,231,255,.15),transparent 70%),radial-gradient(500px 260px at 85% 100%,rgba(167,139,250,.18),transparent 70%),rgba(255,255,255,.035);text-align:center}
+.final h2{font-size:clamp(24px,3.4vw,38px);font-weight:900;letter-spacing:-.02em;margin-bottom:10px}
+.final p{color:var(--muted);max-width:640px;margin:0 auto 22px}
+footer{border-top:1px solid var(--line);padding:28px 0;color:var(--dim);font-size:13px}
+.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+footer a:hover{color:var(--cy)}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.shot{transform:none}}
+</style>
+</head>
+<body>
+
+<!-- ===== 顶栏 ===== -->
+<header>
+  <div class="nav">
+    <a class="brand" href="#top"><span class="logo"></span>better-rsui <span class="pill">v0.3.0</span></a>
+    <nav class="nav-links">
+      <a href="#lines"><span class="zh">三条线</span><span class="en">Three lines</span></a>
+      <a href="#arch"><span class="zh">架构</span><span class="en">Architecture</span></a>
+      <a href="#features"><span class="zh">硬核特性</span><span class="en">Features</span></a>
+      <a href="#gallery"><span class="zh">实机截图</span><span class="en">Gallery</span></a>
+      <a href="#fixes"><span class="zh">修了什么</span><span class="en">What we fixed</span></a>
+    </nav>
+    <div class="nav-right">
+      <button class="lang-btn" id="langBtn" type="button" aria-label="切换语言">EN / 中文</button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== 首屏 ===== -->
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow">better-rsui 0.3.0 · nt / unix / micro</span>
+      <h1>
+        <span class="zh">不套壳的<br><span class="grad">声明式 GUI 引擎</span></span>
+        <span class="en">A GUI engine<br><span class="grad">with nothing borrowed underneath</span></span>
+      </h1>
+      <p class="sub">
+        <span class="zh">用 XML / XAML 声明界面，Rust 原生执行。<strong>窗口、事件循环、布局、实例化 SDF 绘制、字形图集、页面缓存、无头 QA 快照全部自己写</strong>——默认构建 <strong>79 个 crate、0 个 egui</strong>。同一套抽象还压进了一颗 C99 库：无 malloc、无浮点、无动画，<strong>6.3 KB</strong> 跑进单片机。</span>
+        <span class="en">Describe your UI in XML / XAML, run it natively in Rust. <strong>Window, event loop, layout, instanced SDF painting, glyph atlas, page cache and headless QA snapshots are all our own code</strong> — the default build is <strong>79 crates and zero egui</strong>. The same abstraction also shrinks into a C99 library with no malloc, no floats and no animation: <strong>6.3 KB</strong> of code on an MCU.</span>
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/YuanShenNiuBi1314/better-rsui" target="_blank" rel="noopener">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span class="zh">看源码 · GitHub</span><span class="en">Read the source · GitHub</span>
+        </a>
+        <a class="btn ghost" href="#gallery"><span class="zh">先看实机截图 ↓</span><span class="en">See it running ↓</span></a>
+      </div>
+      <div class="badges">
+        <span class="badge"><b>0</b> egui</span>
+        <span class="badge"><b>207</b> unit tests</span>
+        <span class="badge"><b>2</b> headless QA</span>
+        <span class="badge"><b>3</b> targets</span>
+        <span class="badge"><b>MIT</b> / Apache-2.0</span>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="float-chip c1">cargo tree → 0 × egui</div>
+      <div class="shot">
+        <div class="shot-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="shot-url">rsui-core · showcase · 0.3.0</span></div>
+        <img src="assets/e2e-home.png" alt="better-rsui home page with five plugins" width="1280" height="800">
+      </div>
+      <div class="float-chip c2">wgpu · SDF · instanced</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 数字 ===== -->
+<section style="padding-top:24px" class="reveal">
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><div class="num">207<span> + 2</span></div><div class="lbl"><span class="zh">单元测试 + 无头 QA，Linux 实机全绿</span><span class="en">unit tests + headless QA, all green on Linux</span></div></div>
+      <div class="stat"><div class="num">0<span> egui</span></div><div class="lbl"><span class="zh">默认依赖树里一个都不剩</span><span class="en">left in the default dependency tree</span></div></div>
+      <div class="stat"><div class="num">79</div><div class="lbl"><span class="zh">默认构建总 crate 数（仅自研 engine）</span><span class="en">total crates in the default build (engine only)</span></div></div>
+      <div class="stat"><div class="num">6.3<span> KB</span></div><div class="lbl"><span class="zh">micro 文本段（xtensa-esp-elf, -Os）；riscv32 7.7 KB</span><span class="en">micro text segment (xtensa-esp-elf, -Os); riscv32 7.7 KB</span></div></div>
+      <div class="stat"><div class="num">552<span> B</span></div><div class="lbl"><span class="zh">micro 运行时 context，0 静态 BSS</span><span class="en">micro runtime context, zero static BSS</span></div></div>
+      <div class="stat"><div class="num">−74.8<span>%</span></div><div class="lbl"><span class="zh">重页面缓存命中后 ui_ms 实测降幅</span><span class="en">measured ui_ms drop with page-cache hit on heavy page</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 三条交付线 ===== -->
+<section id="lines" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow"><span class="zh">一套源码 · 三条交付线</span><span class="en">One tree · three delivery lines</span></span>
+      <h2 class="sec"><span class="zh">从 Windows 桌面，<em>一路卷到裸机单片机</em></span><span class="en">From a Windows desktop <em>all the way down to bare metal</em></span></h2>
+      <p class="lead"><span class="zh">不是三个互不相干的 demo，而是同一个 0.3.0 版本、同一套 XML 思路下打磨出的三种形态：桌面版要快和稳，单片机版要小到能飞起来。</span><span class="en">Not three unrelated demos — three shapes of the same 0.3.0 release and the same XML mindset: the desktop lines go for speed and stability, the MCU line goes small enough to ship.</span></p>
+    </div>
+    <div class="grid3">
+      <div class="card line-card win">
+        <div class="line-top"><span class="line-tag">0.3.0-nt</span><span class="line-os">Windows 10 / 11</span></div>
+        <h3>Windows native</h3>
+        <ul>
+          <li><span class="zh">手写 Win32 窗口与消息泵，原生 DPI 感知</span><span class="en">Hand-written Win32 window + message pump, native DPI aware</span></li>
+          <li><span class="zh">wgpu 30 + DX12 优先，实例化 SDF 渲染</span><span class="en">wgpu 30, DX12-first, instanced SDF renderer</span></li>
+          <li><span class="zh">GDI 字形图集 · 2048² 单图集 · 自动描边对比度</span><span class="en">GDI glyph atlas · 2048² atlas · auto-contrast text outline</span></li>
+          <li><span class="zh"><b>默认构建不带 egui / eframe / winit</b></span><span class="en"><b>Default build pulls no egui / eframe / winit</b></span></li>
+        </ul>
+        <div class="cmd"><b>$</b> cargo build --release --bin rsui-core</div>
+      </div>
+      <div class="card line-card unix">
+        <div class="line-top"><span class="line-tag">0.3.0-unix</span><span class="line-os">Linux X11 / XWayland</span></div>
+        <h3>Linux native</h3>
+        <ul>
+          <li><span class="zh">直连 Xlib（无 winit），XEvent 按字节偏移手工解码</span><span class="en">Raw Xlib (no winit), XEvent decoded by byte offset</span></li>
+          <li><span class="zh">FreeType + fontconfig 中文渲染，粗体独立匹配</span><span class="en">FreeType + fontconfig CJK rendering, separate bold match</span></li>
+          <li><span class="zh">xclip/xsel 剪贴板 · zenity/kdialog 对话框 · notify-send</span><span class="en">xclip/xsel clipboard · zenity/kdialog dialogs · notify-send</span></li>
+          <li><span class="zh">真实 X11 窗口 + llvmpipe 里跑通点击、输入、300 行、转场</span><span class="en">Real X11 window + llvmpipe: clicks, typing, 300 rows, transitions</span></li>
+        </ul>
+        <div class="cmd"><b>$</b> cargo run --release --no-default-features --features engine --bin rsui-core</div>
+      </div>
+      <div class="card line-card mcu">
+        <div class="line-top"><span class="line-tag">0.3.0-micro</span><span class="line-os">C99 · bare metal</span></div>
+        <h3>单片机 C99 库</h3>
+        <ul>
+          <li><span class="zh">无 malloc、无浮点、无动画，只调用于人给的 arena/PFB</span><span class="en">No malloc, no floats, no animation — caller supplies arena/PFB</span></li>
+          <li><span class="zh">双槽流式换页：begin → feed → end，半截页面绝不炸屏</span><span class="en">Double-slot streaming pages: begin → feed → end; a broken transfer keeps the old screen</span></li>
+          <li><span class="zh">16 行条带 PFB 刷新 · 240 px 面板只占 7.5 KiB</span><span class="en">16-row band PFB · only 7.5 KiB for a 240 px panel</span></li>
+          <li><span class="zh">内置 5×7 ASCII 点阵 + CJK/图标字形回调 + {{var}} 替换</span><span class="en">Built-in 5×7 ASCII + CJK/icon glyph callback + {{var}} substitution</span></li>
+        </ul>
+        <div class="cmd"><b>$</b> make -C micro test sim size</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 架构 ===== -->
+<section id="arch" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow"><span class="zh">全链路自研</span><span class="en">Owned end to end</span></span>
+      <h2 class="sec"><span class="zh">一行 XML 到一帧画面，<em>中间没有黑盒</em></span><span class="en">From one line of XML to one frame, <em>no black box in between</em></span></h2>
+      <p class="lead"><span class="zh">每个环节都能在仓库里找到对应文件，出了问题能一路查到字节。</span><span class="en">Every stage maps to a file in the repo; when something breaks, you can trace it down to the byte.</span></p>
+    </div>
+    <div class="pipe">
+      <div class="step"><div class="n">01 · XML</div><h4><span class="zh">零依赖解析器</span><span class="en">Zero-dep parser</span></h4><p><span class="zh">单遍字节扫描，扁平数组 + 索引链表，命名空间，行列报错</span><span class="en">Single-pass byte scan, flat arrays + index lists, namespaces, line/col errors</span></p></div>
+      <div class="step"><div class="n">02 · AOT</div><h4><span class="zh">XML → Rust</span><span class="en">XML → Rust</span></h4><p><span class="zh">编译期生成纯 Rust Document，运行时不再解析 XML</span><span class="en">Emits a plain Rust Document at build time; no XML parsing at runtime</span></p></div>
+      <div class="step"><div class="n">03 · STATE</div><h4><span class="zh">响应式布局</span><span class="en">Reactive layout</span></h4><p><span class="zh">{{var}} 绑定、on_click、For 记录字段、主题与 Tab 焦点环</span><span class="en">{{var}} bindings, on_click, For record fields, themes, Tab focus ring</span></p></div>
+      <div class="step"><div class="n">04 · GPU</div><h4><span class="zh">实例化 SDF</span><span class="en">Instanced SDF</span></h4><p><span class="zh">圆角矩形/描边/柔光一个着色器；转场旋转斜切进顶点属性</span><span class="en">Rounded rects, strokes, glows in one shader; transition rotate/skew in vertex attributes</span></p></div>
+      <div class="step"><div class="n">05 · TEXT</div><h4><span class="zh">字形图集</span><span class="en">Glyph atlas</span></h4><p><span class="zh">Windows GDI / Linux FreeType+fontconfig，2048² R8Unorm 共享</span><span class="en">Windows GDI / Linux FreeType+fontconfig, shared 2048² R8Unorm</span></p></div>
+      <div class="step"><div class="n">06 · QA</div><h4><span class="zh">无头快照</span><span class="en">Headless QA</span></h4><p><span class="zh">离屏渲染、合成点击、纯 Rust PNG 编码、按平台存基线</span><span class="en">Offscreen render, synthetic clicks, pure-Rust PNG encoder, per-OS baselines</span></p></div>
+    </div>
+    <div class="flow-note">
+      <span>PageCache LRU</span><span>Dynamic cdylib</span><span>SDF Shadow/Glow</span><span>Toast</span><span>Plugin seats</span><span>Overlay</span><span>Scroll clip</span><span>Snapshot encode/decode</span><span>Runtime active_size</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 特性 ===== -->
+<section id="features" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow"><span class="zh">硬核特性</span><span class="en">Hardcore features</span></span>
+      <h2 class="sec"><span class="zh">别人调库，我们<em>把库写出来</em></span><span class="en">Others call libraries.<em> We wrote the library.</em></span></h2>
+    </div>
+    <div class="bento">
+      <div class="card wide">
+        <h3><span class="ico" style="background:rgba(94,231,255,.12);color:var(--cy)">&lt;/&gt;</span><span class="zh">零依赖 XML 解析器 + AOT 编译器</span><span class="en">Zero-dependency XML parser + AOT compiler</span></h3>
+        <p><span class="zh"><code>src/xmlp.rs</code> 手写单遍解析器，自带命名空间与位置报错；<code>better-rsui::codegen</code> 把页面直接编译成 Rust 源码，<code>rsui-core</code> 启动即加载 <code>home_aot::document()</code>，运行时零解析开销。还顺手把 <code>roxmltree</code> 请出了依赖表。</span><span class="en"><code>src/xmlp.rs</code> is a hand-written single-pass parser with namespaces and located errors; <code>better-rsui::codegen</code> compiles pages straight to Rust, and <code>rsui-core</code> boots on <code>home_aot::document()</code> with zero parsing at runtime. We even removed <code>roxmltree</code> from the dependency list.</span></p>
+        <div class="mini"><i>single pass</i><i>flat storage</i><i>namespaces</i><i>line / column</i><i>aot_export</i><i>compile_file</i></div>
+      </div>
+      <div class="card">
+        <h3><span class="ico" style="background:rgba(198,255,107,.12);color:var(--lime)">GPU</span><span class="zh">一个着色器画完整页</span><span class="en">One shader paints the page</span></h3>
+        <p><span class="zh">圆角矩形、环形描边、柔光径向全部走实例化 SDF；颜色、透明度、圆角半径一个 batch 推上去。twist 转场把旋转、斜切、缩放塞进顶点变换，<strong>整页真的在扭</strong>，不是拿位移糊弄。</span><span class="en">Rounded rects, ring strokes and radial glows all use instanced SDFs in one batch. The twist transition pushes rotation, skew and scale into vertex attributes — <strong>the whole page actually twists</strong>.</span></p>
+        <div class="mini"><i>wgpu 30</i><i>MSAA</i><i>affine transform</i><i>2048² atlas</i></div>
+      </div>
+      <div class="card">
+        <h3><span class="ico" style="background:rgba(167,139,250,.14);color:var(--vi)">C99</span><span class="zh">流式换页，断线不黑屏</span><span class="en">Streaming pages that survive a dropout</span></h3>
+        <p><span class="zh"><code>brs_page_begin / feed / end</code> 把新页面解析进 staging 槽，只有完整闭合的文档才原子切换；<strong>喂到一半断线、非法 XML、arena 溢出，旧页面和触摸状态毫发无损</strong>。测试直接按 1 字节粒度喂，ASan + UBSan 全过。</span><span class="en"><code>brs_page_begin / feed / end</code> parses into a staging slot and swaps atomically only on a complete document. <strong>A half-fed page, malformed XML or an arena overflow leaves the live page and touch state untouched.</strong> Tests feed one byte at a time under ASan + UBSan.</span></p>
+        <div class="mini"><i>no malloc</i><i>no floats</i><i>16-row PFB</i><i>5×7 ASCII</i><i>{{var}}</i></div>
+      </div>
+      <div class="card">
+        <h3><span class="ico" style="background:rgba(255,122,217,.14);color:var(--pink)">QA</span><span class="zh">没有屏幕也能验收</span><span class="en">Verified without a screen</span></h3>
+        <p><span class="zh"><code>QaSession</code> 离屏跑 GPU 帧，模拟点击和输入，断言 <code>clicks</code> / <code>nav</code>；<code>Snapshot</code> 自带纯 Rust PNG 编码（stored DEFLATE + CRC32 + Adler32），<code>qa_snapshot</code> 一行命令导出任意页面 PNG，Windows 严格基线、Linux 校验非空渲染。</span><span class="en"><code>QaSession</code> renders GPU frames offscreen and drives synthetic clicks/typing; <code>Snapshot</code> embeds a pure-Rust PNG encoder (stored DEFLATE + CRC32 + Adler32); <code>qa_snapshot</code> exports any page to PNG in one command — strict baselines on Windows, render sanity on Linux.</span></p>
+        <div class="mini"><i>offscreen</i><i>PNG encoder</i><i>baselines</i><i>aot_export</i></div>
+      </div>
+      <div class="card wide">
+        <h3><span class="ico" style="background:rgba(255,199,102,.14);color:var(--amber)">PAGE</span><span class="zh">页面缓存 + 动态页热替换 + 焦点环</span><span class="en">Page cache, hot-swapped pages and keyboard focus</span></h3>
+        <p><span class="zh">重页面 <code>cache="true"</code> 命中后直接回放形状快照，指针移入立刻恢复实时渲染；实测 <code>ui_ms</code> 从 9.65 → 2.43 ms（−74.8%），命中率 98.3%。动态页面 <code>dlopen</code> / <code>LoadLibraryW</code> 加载后自动清缓存并重建索引；<code>Tab / Shift+Tab</code> 按布局顺序循环焦点、<code>Esc</code> 退出输入框，空通知席位不再吞点击。</span><span class="en">Heavy pages marked <code>cache="true"</code> replay a shape snapshot on hit and switch back to live rendering when the pointer enters; measured <code>ui_ms</code> dropped 9.65 → 2.43 ms (−74.8%) with a 98.3% hit rate. Hot-swapped pages (<code>dlopen</code> / <code>LoadLibraryW</code>) clear the cache; <code>Tab / Shift+Tab</code> cycles focus in layout order, <code>Esc</code> leaves a field, and idle notification seats no longer swallow clicks.</span></p>
+        <div class="mini"><i>PageCache::invalidate</i><i>budgeted LRU</i><i>Tab focus</i><i>dlopen</i><i>LoadLibraryW</i></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 代码 ===== -->
+<section id="code" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow"><span class="zh">上手就是写界面</span><span class="en">Just describe the UI</span></span>
+      <h2 class="sec"><span class="zh">XML 写页面，<em>Rust / C 写扩展</em></span><span class="en">Pages in XML, <em>extensions in Rust / C</em></span></h2>
+    </div>
+    <div class="code-shell">
+      <div class="code-tabs" role="tablist">
+        <button class="tab active" data-tab="xml" type="button">page.xml</button>
+        <button class="tab" data-tab="rust" type="button">main.rs</button>
+        <button class="tab" data-tab="micro" type="button">micro.c</button>
+      </div>
+      <div class="code-pane active" id="pane-xml">
+<pre><span class="tc">&lt;!-- 声明式页面：缓存、记录循环、绑定、主题色全在 XML 里 --&gt;</span>
+<span class="tk">&lt;Page</span> <span class="ta">id</span>=<span class="ts">"heavy"</span> <span class="ta">title</span>=<span class="ts">"重页面 · 缓存"</span> <span class="ta">cache</span>=<span class="ts">"true"</span> <span class="ta">cache_mb</span>=<span class="ts">"64"</span> <span class="ta">transition</span>=<span class="ts">"twist"</span><span class="tk">&gt;</span>
+  <span class="tk">&lt;Card</span> <span class="ta">padding</span>=<span class="ts">"16"</span> <span class="tk">&gt;</span>
+    <span class="tk">&lt;For</span> <span class="ta">items</span>=<span class="ts">"{{rows}}"</span> <span class="ta">fields</span>=<span class="ts">"id,title,state,tone,value"</span><span class="tk">&gt;</span>
+      <span class="tk">&lt;Row</span> <span class="ta">spacing</span>=<span class="ts">"8"</span><span class="tk">&gt;</span>
+        <span class="tk">&lt;Text</span> <span class="tk">&gt;</span>{{item.id}}<span class="tk">&lt;/Text&gt;</span>
+        <span class="tk">&lt;Text</span> <span class="ta">color</span>=<span class="ts">"{{item.tone}}"</span><span class="tk">&gt;</span>{{item.state}}<span class="tk">&lt;/Text&gt;</span>
+        <span class="tk">&lt;Chip</span> <span class="ta">on_click</span>=<span class="ts">"heavy:pick:{{item.id}}"</span><span class="tk">&gt;</span>{{item.title}}<span class="tk">&lt;/Chip&gt;</span>
+      <span class="tk">&lt;/Row&gt;</span>
+    <span class="tk">&lt;/For&gt;</span>
+    <span class="tk">&lt;Button</span> <span class="ta">on_click</span>=<span class="ts">"heavy:load"</span> <span class="ta">background</span>=<span class="ts">"#2e7d32"</span><span class="tk">&gt;</span>生成 300 行<span class="tk">&lt;/Button&gt;</span>
+  <span class="tk">&lt;/Card&gt;</span>
+<span class="tk">&lt;/Page&gt;</span></pre>
+      </div>
+      <div class="code-pane" id="pane-rust">
+<pre><span class="tc">// XML 在编译期就变成了 Rust 函数——运行时零解析</span>
+<span class="tk">#[path</span> = <span class="ts">"generated/home_aot.rs"</span><span class="tk">]</span> <span class="tk">mod</span> home_aot;
+
+<span class="tk">let mut</span> app = <span class="tf">EngineApp</span>::new(<span class="tf">HostConfig</span>::default());
+app.<span class="tf">page_compiled</span>(<span class="ts">"home"</span>, home_aot::<span class="tf">document</span>());
+app.<span class="tf">page</span>(<span class="ts">"heavy"</span>, include_str!(<span class="ts">"../showcase/pages/heavy.xml"</span>));
+
+<span class="tc">// 自研宿主：页面栈、导航转场、主题、toast、插件、缓存全在这</span>
+app.<span class="tf">run</span>();
+
+<span class="tc">// 离线验货：无头渲染 + PNG 快照</span>
+<span class="tc">// $ cargo run --release --no-default-features --features engine \</span>
+<span class="tc">//     --example qa_snapshot -- showcase/pages/theme.xml out.png 1180 784</span></pre>
+      </div>
+      <div class="code-pane" id="pane-micro">
+<pre><span class="tc">/* 单片机侧：没有屏幕也能先跑模拟器；有屏幕就接 flush 回调 */</span>
+<span class="tk">static</span> uint8_t arena[<span class="tn">32768</span>];      <span class="tc">/* 2 × 16 KiB 双槽 */</span>
+<span class="tk">static</span> uint16_t pfb[<span class="tn">240</span> * BRS_BAND]; <span class="tc">/* 16 行条带 = 7.5 KiB */</span>
+<span class="tk">static</span> uint64_t ctx_mem[<span class="tn">512</span>];       <span class="tc">/* 运行时仅 552 B */</span>
+
+brs_init(ctx_mem, &amp;cfg);               <span class="tc">/* flush / action / glyph 回调 */</span>
+
+<span class="tc">/* 流式换页：UART / BLE / Wi-Fi 来多少喂多少 */</span>
+<span class="tk">if</span> (brs_page_begin(ctx) == <span class="tn">0</span>) {
+    <span class="tk">while</span> (rx_ready()) brs_page_feed(ctx, rx_buf, rx_len);
+    <span class="tk">if</span> (brs_page_end(ctx) != <span class="tn">0</span>) { <span class="tc">/* 截断或非法：旧页继续显示 */</span> }
+}
+brs_set_var(ctx, <span class="ts">"count"</span>, <span class="ts">"3"</span>);          <span class="tc">/* {{count}} 立即生效 */</span>
+brs_tick(ctx);                         <span class="tc">/* 无动画：脏了才重绘 */</span></pre>
+      </div>
+      <div class="code-note"><span class="zh">片段为等价示意；完整可运行源码在仓库 examples/ 与 micro/tests/。</span><span class="en">Snippets are illustrative; runnable code lives in examples/ and micro/tests/.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 画廊 ===== -->
+<section id="gallery" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow"><span class="zh">实机截图 · 非渲染稿</span><span class="en">Real captures · not mockups</span></span>
+      <h2 class="sec"><span class="zh">每一张都是<em>引擎跑出来的帧</em></span><span class="en">Every frame below <em>was painted by the engine</em></span></h2>
+      <p class="lead"><span class="zh">来自 0.2 → 0.3 迭代期间的端到端验收：点击、输入、主题、模态框、转场中间帧、300 行重页面。</span><span class="en">From the end-to-end runs of the 0.2 → 0.3 cycle: clicks, typing, themes, modals, transition mid-frames and a 300-row heavy page.</span></p>
+    </div>
+    <div class="gallery">
+      <figure class="g g1"><img src="assets/e2e-home.png" alt="Home page with five plugins" loading="lazy"><figcaption class="cap"><b><span class="zh">五插件同屏 · Home</span><span class="en">Five plugins on one page</span></b><span class="zh">通知、状态、快捷操作、导航、计数器都由 engine 插件席位绘制</span><span class="en">Notifications, status, quick actions, nav and counters all live in engine plugin seats</span></figcaption></figure>
+      <figure class="g g2"><img src="assets/e2e-nav-motion-mid.png" alt="Twist transition mid frame" loading="lazy"><figcaption class="cap"><b><span class="zh">twist 转场中间帧</span><span class="en">Twist transition, mid-frame</span></b><span class="zh">整页旋转 + 斜切 + 缩放，全在顶点着色器里完成</span><span class="en">Whole-page rotation + skew + scale, done in the vertex shader</span></figcaption></figure>
+      <figure class="g g3"><img src="assets/e2e-heavy-cache-300rows.png" alt="Heavy page with 300 rows" loading="lazy"><figcaption class="cap"><b><span class="zh">heavy:load · 300 行记录</span><span class="en">heavy:load · 300 record rows</span></b><span class="zh">For 字段展开 + 页面形状缓存，命中后 ui_ms −74.8%</span><span class="en">For record fields + shape cache, −74.8% ui_ms on hit</span></figcaption></figure>
+      <figure class="g g4"><img src="assets/e2e-controls-modal.png" alt="Modal dialog over controls page" loading="lazy"><figcaption class="cap"><b><span class="zh">控件全家桶 · Modal / Menu / Combo / Tabs</span><span class="en">Control pack · Modal / Menu / Combo / Tabs</span></b><span class="zh">覆盖层独立命中测试，弹窗打开时底层不误触</span><span class="en">Overlay hit-testing keeps the layer underneath untouched</span></figcaption></figure>
+      <figure class="g g5"><img src="assets/e2e-theme-light.png" alt="Light theme" loading="lazy"><figcaption class="cap"><b><span class="zh">浅色主题</span><span class="en">Light theme</span></b><span class="zh">命名颜色自动映射 + 文字对比度描边</span><span class="en">Named-colour remap + auto-contrast text outline</span></figcaption></figure>
+      <figure class="g g6"><img src="assets/e2e-theme-bg-image.png" alt="Theme page with background image" loading="lazy"><figcaption class="cap"><b><span class="zh">主题背景图</span><span class="en">Themed background image</span></b><span class="zh">图片纹理与 SDF UI 共用同一条实例化管线</span><span class="en">Image textures and SDF UI share one instanced pipeline</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 修复与诚实清单 ===== -->
+<section id="fixes" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow"><span class="zh">0.3.0 交付清单</span><span class="en">0.3.0 shipping list</span></span>
+      <h2 class="sec"><span class="zh">真开工，<em>不是写 PPT</em></span><span class="en">Shipped, <em>not merely promised</em></span></h2>
+      <p class="lead"><span class="zh">0.2.0 列出的 D01–D20 缺陷逐条销账：能修的修掉，没修完的直接写在明面上。</span><span class="en">The D01–D20 defect list from 0.2.0, settled one by one: what's fixed is fixed, and what isn't is stated in the open.</span></p>
+    </div>
+    <div class="fix-list">
+      <div class="fix"><span class="id">D01</span><div class="tx"><span class="zh"><b>engine 登陆 Linux</b>：Xlib 窗口、wgpu Xlib surface、FreeType 中文、剪贴板后端、示例 feature 门控</span><span class="en"><b>engine lands on Linux</b>: Xlib window, wgpu Xlib surface, FreeType CJK, clipboard backend, example feature gating</span></div></div>
+      <div class="fix"><span class="id">D02</span><div class="tx"><span class="zh"><b>默认构建瘦身</b>：<code>default = ["engine"]</code>，egui 只活在显式 opt-in 的旧运行时里</span><span class="en"><b>Slim default build</b>: <code>default = ["engine"]</code>; egui stays only behind the explicit legacy opt-in</span></div></div>
+      <div class="fix"><span class="id">D03</span><div class="tx"><span class="zh"><b>For 记录字段 + heavy:load</b>：<code>|</code> 分列、<code>{{item.field}}</code> 绑定、300 行生成/过滤/选中</span><span class="en"><b>For record fields + heavy:load</b>: <code>|</code> columns, <code>{{item.field}}</code> bindings, generate / filter / pick 300 rows</span></div></div>
+      <div class="fix"><span class="id">D04</span><div class="tx"><span class="zh"><b>转场变换进 painter 网格</b>：旋转、斜切、缩放写进实例顶点属性</span><span class="en"><b>Transitions in the painter mesh</b>: rotation, skew and scale in instance vertex attributes</span></div></div>
+      <div class="fix"><span class="id">D08</span><div class="tx"><span class="zh"><b>空通知席位不吞点击</b>：<code>active_size</code> 为 0 时命中测试直接跳过</span><span class="en"><b>Idle notification seats don't swallow clicks</b>: zero <code>active_size</code> seats are skipped by hit-testing</span></div></div>
+      <div class="fix"><span class="id">D09</span><div class="tx"><span class="zh"><b>动态库跨平台</b>：复制字节后 <code>dlopen</code> / <code>LoadLibraryW</code>，热替换清缓存</span><span class="en"><b>Dynamic libraries everywhere</b>: copy bytes then <code>dlopen</code> / <code>LoadLibraryW</code>; hot-swap clears the cache</span></div></div>
+      <div class="fix"><span class="id">D11</span><div class="tx"><span class="zh"><b>缓存精确失效</b>：<code>PageCache::invalidate</code>、删页/动态页热更自动处理</span><span class="en"><b>Targeted cache invalidation</b>: <code>PageCache::invalidate</code>, wired to page removal and hot reload</span></div></div>
+      <div class="fix"><span class="id">D12</span><div class="tx"><span class="zh"><b>无头 PNG + 适配器回退</b>：纯 Rust PNG、<code>qa_snapshot</code>、AOT 接入 core，GPU 三级回退</span><span class="en"><b>Headless PNG + adapter fallback</b>: pure-Rust PNG, <code>qa_snapshot</code>, AOT in core, three-tier GPU fallback</span></div></div>
+      <div class="fix"><span class="id">D10</span><div class="tx"><span class="zh"><b>键盘焦点环</b>：Tab / Shift+Tab 按布局顺序切换，Esc 失焦</span><span class="en"><b>Keyboard focus ring</b>: Tab / Shift+Tab in layout order, Esc blurs</span></div></div>
+      <div class="fix"><span class="id">D15</span><div class="tx"><span class="zh"><b>Unix 系统集成</b>：zenity / kdialog 对话框与文件选择、notify-send 通知</span><span class="en"><b>Unix system integration</b>: zenity / kdialog dialogs and file pickers, notify-send</span></div></div>
+    </div>
+    <div class="honest">
+      <span class="zh"><b>没吹完的部分：</b>原生 Wayland（目前走 X11/XWayland）、IME 预编辑与鼠标拖选、AccessKit 无障碍、MP4 解码（仍是 stub）、<code>&lt;Margin&gt;</code> 消费、多字体族回退与图集淘汰策略。它们都记在 <code>docs/0.3.0-notes.md</code> 和后续路线里——先摆出来，再一版版啃。</span>
+      <span class="en"><b>What we are not claiming yet:</b> native Wayland (X11/XWayland today), IME pre-edit and mouse drag-select, AccessKit accessibility, MP4 decoding (still a stub), <code>&lt;Margin&gt;</code> consumption, multi-family font fallback and atlas eviction. All tracked in <code>docs/0.3.0-notes.md</code> and the roadmap — named first, then ground down release by release.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 路线 ===== -->
+<section id="roadmap" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow"><span class="zh">接下来</span><span class="en">What's next</span></span>
+      <h2 class="sec"><span class="zh">0.3.x 的<em>四块硬骨头</em></span><span class="en">Four hard problems <em>for 0.3.x</em></span></h2>
+    </div>
+    <div class="road">
+      <div class="r"><span>01</span><b><span class="zh">原生 Wayland</span><span class="en">Native Wayland</span></b><span class="zh">xdg-shell + 输入法协议，保留 XWayland 兼容路径</span><span class="en">xdg-shell + input-method protocol, keeping XWayland fallback</span></div>
+      <div class="r"><span>02</span><b><span class="zh">输入体验补全</span><span class="en">Complete text input</span></b><span class="zh">IME 预编辑、鼠标拖选、失焦保存、AccessKit 无障碍树</span><span class="en">IME pre-edit, mouse drag-select, blur commit, AccessKit tree</span></div>
+      <div class="r"><span>03</span><b><span class="zh">媒体与字体</span><span class="en">Media &amp; fonts</span></b><span class="zh">MP4 解码落地、多字体族回退、图集淘汰策略</span><span class="en">Real MP4 decoding, multi-family fallback, atlas eviction</span></div>
+      <div class="r"><span>04</span><b><span class="zh">micro 继续下探</span><span class="en">micro goes lower</span></b><span class="zh">内置 CJK 子集、内置字体 ROM 适配层、低功耗刷新分级</span><span class="en">CJK subset ROM support, low-power refresh tiers</span></div>
+    </div>
+    <div class="final">
+      <h2><span class="zh">不信？<code>cargo tree</code> 就在那儿查。</span><span class="en">Don't take our word for it — run <code>cargo tree</code>.</span></h2>
+      <p><span class="zh">公开仓库、完整提交历史、CI 只跑 unix engine 与 micro —— 0 个 egui，207 项测试，全部可复现。</span><span class="en">Public repo, full history, CI runs only the unix engine and micro — zero egui, 207 tests, all reproducible.</span></p>
+      <div class="cta" style="justify-content:center;margin-bottom:0">
+        <a class="btn primary" href="https://github.com/YuanShenNiuBi1314/better-rsui" target="_blank" rel="noopener">GitHub · YuanShenNiuBi1314/better-rsui</a>
+        <a class="btn ghost" href="https://github.com/YuanShenNiuBi1314/better-rsui/blob/main/CHANGELOG.md" target="_blank" rel="noopener"><span class="zh">0.3.0 更新日志</span><span class="en">0.3.0 changelog</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <span>© 2026 Beijing Academy ZiYi Zhang · better-rsui 0.3.0 · MIT OR Apache-2.0</span>
+    <span><a href="https://github.com/YuanShenNiuBi1314/better-rsui" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/YuanShenNiuBi1314/better-rsui/blob/main/docs/0.3.0-notes.md" target="_blank" rel="noopener">docs/0.3.0-notes.md</a></span>
+  </div>
+</footer>
+
+<script>
+/* ===== 语言切换 ===== */
+(function(){
+  var btn=document.getElementById('langBtn');
+  var saved=null; try{saved=localStorage.getItem('brs-lang');}catch(e){}
+  function apply(en){
+    document.body.classList.toggle('lang-en',en);
+    document.documentElement.lang=en?'en':'zh-CN';
+    btn.textContent=en?'中文':'EN / 中文';
+    if(btn) btn.setAttribute('aria-pressed',en?'true':'false');
+  }
+  apply(saved==='en');
+  btn.addEventListener('click',function(){
+    var en=!document.body.classList.contains('lang-en');
+    apply(en);
+    try{localStorage.setItem('brs-lang',en?'en':'zh');}catch(e){}
+  });
+})();
+
+/* ===== 代码标签页 ===== */
+(function(){
+  var tabs=document.querySelectorAll('.tab');
+  tabs.forEach(function(t){
+    t.addEventListener('click',function(){
+      tabs.forEach(function(x){x.classList.remove('active');});
+      document.querySelectorAll('.code-pane').forEach(function(p){p.classList.remove('active');});
+      t.classList.add('active');
+      var pane=document.getElementById('pane-'+t.getAttribute('data-tab'));
+      if(pane) pane.classList.add('active');
+    });
+  });
+})();
+
+/* ===== 滚动显现 ===== */
+(function(){
+  var els=document.querySelectorAll('.reveal');
+  if(!('IntersectionObserver' in window)){els.forEach(function(e){e.classList.add('in');});return;}
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(en){ if(en.isIntersecting){en.target.classList.add('in'); io.unobserve(en.target);} });
+  },{threshold:.08,rootMargin:'0px 0px -40px 0px'});
+  els.forEach(function(e){io.observe(e);});
+})();
+</script>
+</body>
+</html>
